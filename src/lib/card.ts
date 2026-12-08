@@ -32,11 +32,10 @@ export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean }
   return `<${tag} class="pcard t-${t.key}${opts.large ? ' pcard-lg' : ''}"${hrefAttr}>
   <div class="pcard-photo">
     ${photoHTML(p.photo, p.name)}
+    <span class="pcard-dot"></span>
     <div class="pcard-rating"><b>${ovr}</b><span>${esc(p.position)}</span></div>
-  </div>
-  <div class="pcard-body">
     <div class="pcard-name">${esc(p.name)}</div>
-    <div class="pcard-meta">${esc(meta)}</div>
   </div>
+  <div class="pcard-meta"><span>${esc(meta)}</span></div>
 </${tag}>`;
 }

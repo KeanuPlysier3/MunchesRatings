@@ -44,7 +44,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'playmaking',
-    color: 'pink',
+    color: 'purple',
     name: 'Playmaking',
     short: 'PLY',
     description: 'Handling the ball and creating for others.',
@@ -52,7 +52,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'defense',
-    color: 'cyan',
+    color: 'lime',
     name: 'Defense',
     short: 'DEF',
     description: 'Stopping the other team.',
@@ -60,7 +60,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'rebounding',
-    color: 'lime',
+    color: 'orange',
     name: 'Rebounding',
     short: 'REB',
     description: 'Owning the glass.',
@@ -68,7 +68,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'athleticism',
-    color: 'orange',
+    color: 'purple',
     name: 'Athleticism',
     short: 'ATH',
     description: 'Raw physical tools.',
@@ -76,7 +76,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'mental',
-    color: 'pink',
+    color: 'lime',
     name: 'Mental',
     short: 'MEN',
     description: 'Basketball brain and intangibles.',

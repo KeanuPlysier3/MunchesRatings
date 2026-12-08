@@ -1,5 +1,5 @@
 // Draws the octagon (radar) chart as an SVG string.
-// Lime = the player, pink = optional comparison player.
+// Lime = the player, orange = optional comparison player.
 // Labels wrap onto two lines and text is big, so it stays readable on a phone.
 import { MAX } from './attributes.ts';
 
@@ -10,7 +10,7 @@ export const CY = VB_H / 2;
 export const R = 160;
 
 export const LIME = '#c6f432';
-export const PINK = '#f49cf0';
+export const PINK = '#ff7a2e'; // comparison colour (orange)
 const INK = '#0f2419';
 const CREAM = '#f6efe1';
 const RING_FILLS = ['#14301f', '#183926', '#1d432e', '#244e38', '#2c5a42'];

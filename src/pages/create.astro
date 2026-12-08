@@ -10,7 +10,7 @@ import Layout from '../layouts/Layout.astro';
 
   <!-- step 0: player info -->
   <section class="step" id="step-info">
-    <h1 class="step-title">New player</h1>
+    <h1 class="step-title">New <span class="tag">player</span></h1>
     <div class="info-grid">
       <div class="photo-pick" id="photo-pick">
         <input type="file" id="photo-input" accept="image/*" hidden />
@@ -43,6 +43,7 @@ import Layout from '../layouts/Layout.astro';
   <section class="step" id="step-cat" hidden>
     <header class="cat-head" id="cat-head">
       <div>
+        <p class="cat-count" id="cat-count"></p>
         <h1 id="cat-name"></h1>
       </div>
       <div class="cat-score"><b id="cat-score">50</b></div>
@@ -54,7 +55,7 @@ import Layout from '../layouts/Layout.astro';
 
   <!-- last step: review -->
   <section class="step" id="step-review" hidden>
-    <h1 class="step-title">Looks good?</h1>
+    <h1 class="step-title">Looks <span class="tag tag-orange">good?</span></h1>
     <div class="review">
       <div id="review-card"></div>
       <div class="chart-card" id="review-chart"></div>
@@ -201,6 +202,7 @@ import Layout from '../layouts/Layout.astro';
     const c = cat();
     $('cat-head').dataset.color = c.color;
     $('cat-name').textContent = c.name;
+    $('cat-count').textContent = `Octagon ${step} of ${CATEGORIES.length}`;
     $('sliders').innerHTML = c.attributes
       .map(
         (a, i) => `<label class="slider" data-i="${i}">

@@ -19,14 +19,14 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Montserrat:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <title>{title === 'Munches Ratings' ? title : `${title} · Munches Ratings`}</title>
   </head>
   <body class={hideNav ? 'no-nav' : ''}>
     <header class="top">
-      <a class="logo" href={base}>Munches<span>Ratings</span></a>
+      <a class="logo" href={base}>Munches <span class="tag">Ratings</span></a>
       <button class="me-btn" id="me-btn" type="button">
         <span id="me-name">Set your name</span>
       </button>

@@ -5,9 +5,14 @@ import Layout from '../layouts/Layout.astro';
 <Layout active="players">
   <section class="hero">
     <div class="hero-text">
-      <h1>Rate your <mark>hoopers</mark></h1>
-      <p>Fill in 7 octagons and get a player card.</p>
-      <a class="btn btn-lime" id="hero-create" href="create/">Create a player</a>
+      <h1>Rate your <span class="tag tag-orange">hoopers</span></h1>
+      <p>Fill in 7 octagons. Get a player card. Roast your friends' ratings.</p>
+      <a class="btn btn-ink" id="hero-create" href="create/">Create a player</a>
+    </div>
+    <div class="bars" id="bars" aria-label="Stats">
+      <div class="bar b1"><b id="st-players">–</b><span>Players</span></div>
+      <div class="bar b2"><b id="st-raters">–</b><span>Raters</span></div>
+      <div class="bar b3"><b id="st-top">–</b><span>Top OVR</span></div>
     </div>
   </section>
 
@@ -21,7 +26,7 @@ import Layout from '../layouts/Layout.astro';
 
   <section>
     <div class="list-head">
-      <h2 id="result-title">All players</h2>
+      <h2 id="result-title"></h2>
       <select id="sort" aria-label="Sort players">
         <option value="new">Newest</option>
         <option value="ovr">Best OVR</option>
@@ -89,7 +94,11 @@ import Layout from '../layouts/Layout.astro';
     if (sort.value === 'ovr') list = [...list].sort((a, b) => overall(b.ratings) - overall(a.ratings));
     if (sort.value === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     const me = getCreator();
-    $('result-title').textContent = !filter ? 'All players' : sameName(filter, me) ? 'Your players' : `Rated by ${filter}`;
+    $('result-title').innerHTML = !filter
+      ? 'All <span class="tag">players</span>'
+      : sameName(filter, me)
+        ? 'Your <span class="tag">players</span>'
+        : `Rated by <span class="tag tag-purple">${esc(filter)}</span>`;
     grid.innerHTML = list.map((p) => cardHTML(p, { href: href(`player/?id=${p.id}`) })).join('');
     empty.hidden = list.length > 0;
     if (!list.length) {
@@ -119,6 +128,9 @@ import Layout from '../layouts/Layout.astro';
     grid.innerHTML = '<div class="skeleton"></div>'.repeat(4);
     try {
       players = await fetchPlayers();
+      $('st-players').textContent = String(players.length);
+      $('st-raters').textContent = String(new Set(players.map((p) => p.creator.toLowerCase())).size);
+      $('st-top').textContent = players.length ? String(Math.max(...players.map((p) => overall(p.ratings)))) : '–';
       render();
     } catch (err) {
       grid.innerHTML = '';
