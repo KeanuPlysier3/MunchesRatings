@@ -338,16 +338,16 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 .spot .avatar { margin-bottom: 10px; }
 .spot-name { font-family: var(--display); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.02em; font-size: 17px; line-height: 1.05; text-align: center; max-width: 100%; overflow-wrap: anywhere; }
 .spot-sub { color: var(--muted); font-weight: 600; font-size: 12px; margin: 2px 0 10px; }
-.step { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px 6px 12px; border-radius: 20px 20px 6px 6px; }
+.pstep { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px 6px 12px; border-radius: 20px 20px 6px 6px; }
 .step-ovr { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 34px; line-height: 1; letter-spacing: -.03em; }
 .step-place { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 15px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--white); }
-.p1 .step { height: 170px; background: var(--lime); }
+.p1 .pstep { height: 170px; background: var(--lime); }
 .p1 .step-ovr { font-size: 46px; }
 .p1 .spot-name { font-size: 21px; }
-.p2 .step { height: 128px; background: var(--purple); color: var(--white); }
-.p3 .step { height: 96px; background: var(--orange); }
+.p2 .pstep { height: 128px; background: var(--purple); color: var(--white); }
+.p3 .pstep { height: 96px; background: var(--orange); }
 .p1 .step-place { background: var(--ink); color: var(--lime); }
-.empty-spot .step { background: var(--white); }
+.empty-spot .pstep { background: var(--white); }
 .podium + .rows { margin-top: 20px; }
 
 /* ---------- 1v1 ---------- */

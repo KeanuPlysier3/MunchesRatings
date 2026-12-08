@@ -38,9 +38,9 @@ import Layout from '../layouts/Layout.astro';
                 ${avatar(p, place === 1 ? 84 : 66)}
                 <b class="spot-name">${esc(p.person.name)}</b>
                 <span class="spot-sub">${sub(p.sheets.length)}</span>
-                <div class="step"><span class="step-ovr">${p.ovr}</span><span class="step-place">${place}</span></div>
+                <div class="pstep"><span class="step-ovr">${p.ovr}</span><span class="step-place">${place}</span></div>
               </a>`
-            : `<div class="spot ${cls} empty-spot"><div class="step"></div></div>`,
+            : `<div class="spot ${cls} empty-spot"><div class="pstep"></div></div>`,
         )
         .join('');
       const rest = list
