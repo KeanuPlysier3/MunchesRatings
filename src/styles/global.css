@@ -49,8 +49,8 @@ main > *, .player-top > *, #chart-area > *, .review > *, .info-grid > *, .filter
 /* ---------- bottom tab bar (docked, like a native app) ---------- */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: flex; justify-content: space-around; align-items: center;
-  height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b);
+  display: flex; justify-content: space-around; align-items: flex-end;
+  height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: calc(var(--safe-b) + 10px);
   background: var(--white); box-shadow: 0 -1px 0 rgba(15, 36, 25, .08);
 }
 .tabbar a { flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 700; }
