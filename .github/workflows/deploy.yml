@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      # works around npm optional-dependency bug (npm/cli#4828)
+      - run: npm install --no-save @rollup/rollup-linux-x64-gnu
       - run: npm test
       - run: npm run build
         env:
