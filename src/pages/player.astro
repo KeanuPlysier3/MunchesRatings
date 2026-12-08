@@ -9,7 +9,7 @@ import Layout from '../layouts/Layout.astro';
 
 <script>
   import { CATEGORIES, MAX } from '../lib/attributes.ts';
-  import { fetchPlayers } from '../lib/api.ts';
+  import { fetchPlayer, fetchPlayers } from '../lib/api.ts';
   import { cardHTML, esc } from '../lib/card.ts';
   import { href } from '../lib/config.ts';
   import { categoryAverage, categoryRating, overall, type Player } from '../lib/model.ts';
@@ -111,19 +111,23 @@ import Layout from '../layouts/Layout.astro';
       return;
     }
     try {
-      all = await fetchPlayers();
-      let p = all.find((x) => x.id === id);
-      if (!p) {
-        all = await fetchPlayers(true); // just created? skip the cache
-        p = all.find((x) => x.id === id);
-      }
+      // the player itself comes straight from GitHub, so a just-saved player always shows up
+      const p = await fetchPlayer(id);
       if (!p) {
         root.innerHTML = '<div class="empty"><b>This player does not exist (anymore).</b></div>';
         return;
       }
       player = p;
-      other = all.find((x) => x.id === Number(params.get('vs'))) || null;
       render();
+      // the list is only needed for "Compare with"
+      try {
+        all = await fetchPlayers(true);
+        if (!all.some((x) => x.id === p.id)) all = [p, ...all];
+        other = all.find((x) => x.id === Number(params.get('vs'))) || null;
+        render();
+      } catch {
+        // compare list failed (e.g. rate limit) – the player page still works
+      }
     } catch (err) {
       root.innerHTML = `<div class="empty"><b class="error">${esc((err as Error).message)}</b></div>`;
     }

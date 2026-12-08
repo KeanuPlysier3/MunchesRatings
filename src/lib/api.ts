@@ -40,8 +40,10 @@ export async function fetchPlayers(force = false): Promise<Player[]> {
   }
   const players: Player[] = [];
   for (let page = 1; page <= 10; page++) {
+    // no-cache: GitHub lets browsers reuse this list for 60 s, which hides brand-new players
     const res = await fetch(`${API}/issues?state=open&per_page=100&page=${page}&sort=created&direction=desc`, {
       headers: headers(),
+      cache: 'no-cache',
     });
     if (!res.ok) throw await explain(res);
     const issues: any[] = await res.json();
@@ -55,6 +57,16 @@ export async function fetchPlayers(force = false): Promise<Player[]> {
     sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), players }));
   } catch {}
   return players;
+}
+
+/** One player, straight from GitHub (always fresh). null = doesn't exist or was closed. */
+export async function fetchPlayer(id: number): Promise<Player | null> {
+  const res = await fetch(`${API}/issues/${id}`, { headers: headers(), cache: 'no-cache' });
+  if (res.status === 404 || res.status === 410) return null;
+  if (!res.ok) throw await explain(res);
+  const issue = await res.json();
+  if (issue.state !== 'open') return null;
+  return parseIssue(issue);
 }
 
 export function clearCache(): void {
