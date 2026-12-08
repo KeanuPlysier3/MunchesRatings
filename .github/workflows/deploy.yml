@@ -5,8 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# The built site goes straight to GitHub Pages as an artifact, so the
+# token in the JavaScript is never committed to the repository.
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: pages
@@ -29,12 +33,18 @@ jobs:
           SITE: https://${{ github.repository_owner }}.github.io
           BASE_PATH: /${{ github.event.repository.name }}
           PUBLIC_GH_REPO: ${{ github.repository }}
-          # Optional: fine-grained token with ONLY "Issues: Read and write" on this repo.
-          # Without it, visitors save players through a pre-filled GitHub issue form.
-          PUBLIC_GH_TOKEN: ${{ secrets.GH_ISSUES_TOKEN }}
-      # The built site goes to the gh-pages branch, which GitHub Pages serves.
-      - uses: peaceiris/actions-gh-pages@v4
+          # Fine-grained token with ONLY "Issues: Read and write" on this repo (optional).
+          GH_ISSUES_TOKEN: ${{ secrets.GH_ISSUES_TOKEN }}
+      - uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-          force_orphan: true
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

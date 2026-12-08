@@ -5,8 +5,17 @@ const [owner, name] = repo.split('/');
 export const OWNER = owner;
 export const REPO = name;
 
-/** Fine-grained token with ONLY "Issues: read & write" on this one repo. Optional. */
-export const TOKEN: string = (import.meta.env.PUBLIC_GH_TOKEN || '').trim();
+/** Fine-grained token with ONLY "Issues: read & write" on this one repo. Optional.
+ *  Comes in scrambled from astro.config.mjs; PUBLIC_GH_TOKEN in a local .env also works. */
+declare const __GH_TOKEN__: string;
+function unscramble(s: string): string {
+  try {
+    return s ? atob(s).split('').reverse().join('') : '';
+  } catch {
+    return '';
+  }
+}
+export const TOKEN: string = (typeof __GH_TOKEN__ !== 'undefined' ? unscramble(__GH_TOKEN__) : '') || (import.meta.env.PUBLIC_GH_TOKEN || '').trim();
 
 export function href(path = ''): string {
   const base = import.meta.env.BASE_URL || '/';

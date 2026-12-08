@@ -44,7 +44,7 @@ Think of the site as a restaurant:
 5. Repo → Settings → Secrets and variables → Actions → **New repository secret** with name `GH_ISSUES_TOKEN`.
 6. Actions tab → *Deploy to GitHub Pages* → **Run workflow**.
 
-⚠️ The token ends up in the website's JavaScript, so anyone can find it. That's why it should only have *Issues* access on this one repo: the worst case is spam issues, not changes to your code. It also raises the reading limit from 60 to 5,000 requests per hour.
+⚠️ The token ends up in the website's JavaScript (scrambled, see `astro.config.mjs`), so anyone determined can find it. That's why it should only have *Issues* access on this one repo: the worst case is spam issues, not changes to your code. It also raises the reading limit from 60 to 5,000 requests per hour.
 
 ## Moderation
 
@@ -62,7 +62,7 @@ Put `PUBLIC_GH_TOKEN=...` in a `.env` file to test direct saving locally (never 
 
 ## Deploy
 
-Push to `main`. `.github/workflows/deploy.yml` tests and builds the site with Astro and puts the result on the `gh-pages` branch.
-GitHub Pages serves that branch (Settings → Pages → Source: **Deploy from a branch** → `gh-pages` / `root`).
+Push to `main`. `.github/workflows/deploy.yml` tests and builds the site with Astro and hands it straight to GitHub Pages
+(Settings → Pages → Source: **GitHub Actions**). The built site is never committed, so the token never ends up in the repo.
 
 Icons come from [Lucide](https://lucide.dev) (ISC license).
