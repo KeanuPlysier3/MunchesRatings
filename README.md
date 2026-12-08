@@ -10,7 +10,8 @@ Think of the site as a restaurant:
 
 1. **The menu** = the 7 categories (Shooting, Inside Scoring, Playmaking, Defense, Rebounding, Athleticism, Mental). Each has 8 attributes, so every chart is a real octagon.
    → `src/lib/attributes.ts`
-2. **Placing an order** = creating a player. You fill in your name and the player's info, then go through one octagon per category (drag the points or use the sliders, 1–20).
+2. **Placing an order** = creating a player. You fill in your name and the player's info, then go through one octagon per category (drag the points or use the sliders, 1–20). You can add a photo (it gets cropped and shrunk on the phone first).
+   → `src/lib/photo.ts` makes the photo small enough to fit in the issue
    → `src/pages/create.astro`
 3. **The kitchen ticket** = the order is written as a GitHub issue in this repo (a small JSON block inside the issue).
    → `src/lib/model.ts` (`buildIssue` / `parseIssue`) and `src/lib/api.ts` (`createPlayer`)
@@ -61,4 +62,7 @@ Put `PUBLIC_GH_TOKEN=...` in a `.env` file to test direct saving locally (never 
 
 ## Deploy
 
-Push to `main`. `.github/workflows/deploy.yml` builds with Astro and publishes to GitHub Pages (Settings → Pages → Source: **GitHub Actions**).
+Push to `main`. `.github/workflows/deploy.yml` tests and builds the site with Astro and puts the result on the `gh-pages` branch.
+GitHub Pages serves that branch (Settings → Pages → Source: **Deploy from a branch** → `gh-pages` / `root`).
+
+Icons come from [Lucide](https://lucide.dev) (ISC license).
