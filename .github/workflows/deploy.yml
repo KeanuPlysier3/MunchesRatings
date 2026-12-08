@@ -39,6 +39,30 @@ jobs:
         with:
           path: dist
 
+  # A copy WITHOUT the token, pushed to the "preview-build" branch so the build can be checked/screenshotted.
+  preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm install --no-save @rollup/rollup-linux-x64-gnu
+      - run: npm run build
+        env:
+          SITE: https://${{ github.repository_owner }}.github.io
+          BASE_PATH: /${{ github.event.repository.name }}
+          PUBLIC_GH_REPO: ${{ github.repository }}
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: preview-build
+          force_orphan: true
+
   deploy:
     needs: build
     runs-on: ubuntu-latest

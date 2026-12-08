@@ -6,7 +6,8 @@ export type Ratings = Record<CategoryKey, number[]>;
 
 export interface PlayerData {
   creator: string;
-  name: string;
+  name: string; // card name / nickname, e.g. "Rasmiel"
+  person: string; // the real person this sheet is about, e.g. "Rashid" ('' = not linked yet)
   position: string;
   number: string;
   team: string;
@@ -18,6 +19,7 @@ export interface Player extends PlayerData {
   id: number; // GitHub issue number
   url: string; // GitHub issue url
   createdAt: string;
+  updatedAt: string;
 }
 
 export const MARKER = '<!-- player-octagons:v1 -->';
@@ -109,6 +111,7 @@ export function sanitize(raw: any): PlayerData | null {
   return {
     creator,
     name,
+    person: cleanText(raw.person, 30),
     position,
     number: cleanText(raw.number, 3).replace(/[^0-9]/g, ''),
     team: cleanText(raw.team, 30),
@@ -122,7 +125,7 @@ export function buildIssue(data: PlayerData, opts: { withPhoto?: boolean } = {})
   const json = JSON.stringify({ v: 1, ...data, photo: withPhoto ? data.photo : '' });
   const lines = [
     MARKER,
-    `**${data.name}** (${data.position}) rated by **${data.creator}** — OVR ${overall(data.ratings)}`,
+    `**${data.name}**${data.person && !sameName(data.person, data.name) ? ` (${data.person})` : ''} · ${data.position} · rated by **${data.creator}** · OVR ${overall(data.ratings)}`,
     '',
     'Created with Player Octagons. Do not edit the block below.',
     '',
@@ -131,7 +134,8 @@ export function buildIssue(data: PlayerData, opts: { withPhoto?: boolean } = {})
     '```',
   ];
   if (!withPhoto) lines.push('', '📷 Optional: drag a photo of the player into this box.');
-  return { title: `🏀 ${data.name} — by ${data.creator}`, body: lines.join('\n') };
+  const who = data.person && !sameName(data.person, data.name) ? `${data.name} (${data.person})` : data.name;
+  return { title: `🏀 ${who} — by ${data.creator}`, body: lines.join('\n') };
 }
 
 export function parseIssue(issue: any): Player | null {
@@ -143,7 +147,7 @@ export function parseIssue(issue: any): Player | null {
     const data = sanitize(JSON.parse(m[1]));
     if (!data) return null;
     if (!data.photo) data.photo = photoFromBody(issue.body.slice(m.index! + m[0].length));
-    return { ...data, id: issue.number, url: issue.html_url, createdAt: issue.created_at };
+    return { ...data, id: issue.number, url: issue.html_url, createdAt: issue.created_at, updatedAt: issue.updated_at || issue.created_at };
   } catch {
     return null;
   }
@@ -151,4 +155,82 @@ export function parseIssue(issue: any): Player | null {
 
 export function sameName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** Average of several rating sheets (values keep one decimal). */
+export function averageRatings(list: Ratings[]): Ratings {
+  const r = emptyRatings();
+  if (!list.length) return r;
+  for (const c of CATEGORIES) {
+    r[c.key] = c.attributes.map((_, i) => Math.round(average(list.map((x) => x[c.key][i])) * 10) / 10);
+  }
+  return r;
+}
+
+// ---------- other things stored as issues ----------
+
+export const PERSON_MARKER = '<!-- munches:person:v1 -->';
+export const GAME_MARKER = '<!-- munches:game:v1 -->';
+
+function jsonBlock(body: string): any {
+  const m = body.match(/```json\s*([\s\S]*?)```/);
+  if (!m) return null;
+  try {
+    return JSON.parse(m[1]);
+  } catch {
+    return null;
+  }
+}
+
+function block(marker: string, summary: string, data: object): string {
+  return [marker, summary, '', 'Created with Munches Ratings. Do not edit the block below.', '', '```json', JSON.stringify({ v: 1, ...data }), '```'].join('\n');
+}
+
+/** A player added to the roster from the Players tab. */
+export interface PersonEntry {
+  id: number;
+  name: string;
+  addedBy: string;
+}
+
+export function buildPersonIssue(name: string, addedBy: string): { title: string; body: string } {
+  return { title: `👤 ${name}`, body: block(PERSON_MARKER, `New player **${name}**, added by **${addedBy}**`, { name, addedBy }) };
+}
+
+export function parsePersonIssue(issue: any): PersonEntry | null {
+  if (!issue || issue.pull_request || typeof issue.body !== 'string' || !issue.body.includes(PERSON_MARKER)) return null;
+  const d = jsonBlock(issue.body);
+  const name = cleanText(d?.name, 30);
+  if (!name) return null;
+  return { id: issue.number, name, addedBy: cleanText(d.addedBy, 30) };
+}
+
+/** A logged 1v1. a/b/winner are player names. */
+export interface Game {
+  id: number;
+  a: string;
+  b: string;
+  winner: string;
+  score: string;
+  loggedBy: string;
+  playedAt: string;
+}
+
+export function buildGameIssue(g: Omit<Game, 'id' | 'playedAt'>): { title: string; body: string } {
+  const loser = sameName(g.winner, g.a) ? g.b : g.a;
+  return {
+    title: `⚔️ ${g.a} vs ${g.b} — ${g.winner} won${g.score ? ` (${g.score})` : ''}`,
+    body: block(GAME_MARKER, `**${g.winner}** beat **${loser}**${g.score ? ` ${g.score}` : ''} · logged by **${g.loggedBy}**`, g),
+  };
+}
+
+export function parseGameIssue(issue: any): Game | null {
+  if (!issue || issue.pull_request || typeof issue.body !== 'string' || !issue.body.includes(GAME_MARKER)) return null;
+  const d = jsonBlock(issue.body);
+  if (!d) return null;
+  const a = cleanText(d.a, 30);
+  const b = cleanText(d.b, 30);
+  const winner = cleanText(d.winner, 30);
+  if (!a || !b || sameName(a, b) || !(sameName(winner, a) || sameName(winner, b))) return null;
+  return { id: issue.number, a, b, winner, score: cleanText(d.score, 12), loggedBy: cleanText(d.loggedBy, 30), playedAt: issue.created_at };
 }

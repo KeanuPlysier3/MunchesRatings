@@ -1,0 +1,148 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="1v1" active="1v1">
+  <h1 class="page-title">1v1 <span class="tag tag-purple">ladder</span></h1>
+  <p class="page-sub">Log who you played and who won. Beating someone ranked higher gives more points (Elo).</p>
+
+  <form class="panel log" id="log" autocomplete="off">
+    <h2>Log a <span class="tag">game</span></h2>
+    <div class="versus">
+      <select id="pa" aria-label="Player 1"></select>
+      <span class="vs">VS</span>
+      <select id="pb" aria-label="Player 2"></select>
+    </div>
+    <p class="label">Who won?</p>
+    <div class="seg two-way" id="winner">
+      <button type="button" data-side="a">Player 1</button>
+      <button type="button" data-side="b">Player 2</button>
+    </div>
+    <label class="field">Score <span class="opt">(optional)</span><input id="score" maxlength="12" inputmode="numeric" placeholder="e.g. 21-15" /></label>
+    <button class="btn btn-lime full" type="submit" id="save">Save game</button>
+    <p class="form-msg" id="msg" hidden></p>
+  </form>
+
+  <h2 class="sec-title">The <span class="tag tag-orange">ladder</span></h2>
+  <ul class="rows" id="board"><li class="skeleton row-skel"></li><li class="skeleton row-skel"></li></ul>
+
+  <h2 class="sec-title">Recent <span class="tag">games</span></h2>
+  <ul class="games" id="games"></ul>
+</Layout>
+
+<script>
+  import { createGame, fetchAll } from '../lib/api.ts';
+  import { esc } from '../lib/card.ts';
+  import { askName, getCreator, href } from '../lib/config.ts';
+  import { avatar, buildWorld, personHref, type World } from '../lib/people.ts';
+  import { slug } from '../lib/roster.ts';
+  import type { Game } from '../lib/model.ts';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const pa = $<HTMLSelectElement>('pa');
+  const pb = $<HTMLSelectElement>('pb');
+  let world: World;
+  let games: Game[] = [];
+  let side: 'a' | 'b' | '' = '';
+
+  function fillSelects() {
+    const opts = (sel: string) =>
+      `<option value="">Pick a player</option>` +
+      world.roster.map((p) => `<option value="${esc(p.name)}" ${p.name === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    const mine = world.roster.find((p) => p.id === slug(getCreator()))?.name || '';
+    pa.innerHTML = opts(pa.value || mine);
+    pb.innerHTML = opts(pb.value);
+    updateWinner();
+  }
+
+  function updateWinner() {
+    const btns = $('winner').querySelectorAll('button');
+    btns[0].textContent = pa.value || 'Player 1';
+    btns[1].textContent = pb.value || 'Player 2';
+    btns.forEach((b) => b.classList.toggle('on', b.dataset.side === side));
+  }
+  pa.addEventListener('change', updateWinner);
+  pb.addEventListener('change', updateWinner);
+  $('winner').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    side = b.dataset.side as 'a' | 'b';
+    updateWinner();
+  });
+
+  function renderBoard() {
+    const board = world.board;
+    $('board').innerHTML = board.length
+      ? board
+          .map((r, i) => {
+            const p = world.byId(r.id);
+            const form = r.form.map((f) => `<i class="f-${f}">${f}</i>`).join('');
+            return `<li><a class="row" href="${personHref(href, r.id)}">
+              <span class="rank">${i + 1}</span>
+              ${p ? avatar(p, 44) : ''}
+              <span class="row-main"><b>${esc(r.name)}</b><small>${r.wins}W – ${r.losses}L <span class="formchips">${form}</span></small></span>
+              <span class="ovr-pill elo">${r.elo}</span>
+            </a></li>`;
+          })
+          .join('')
+      : `<li class="empty"><b>No games yet. Log the first one!</b></li>`;
+    const nameOf = (n: string) => world.roster.find((p) => p.id === slug(n))?.name || n;
+    $('games').innerHTML = games
+      .slice(0, 20)
+      .map((g) => {
+        const loser = slug(g.winner) === slug(g.a) ? g.b : g.a;
+        const when = new Date(g.playedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+        return `<li><b>${esc(nameOf(g.winner))}</b> beat <b>${esc(nameOf(loser))}</b>${g.score ? ` <span class="score">${esc(g.score)}</span>` : ''}<small>${when} · logged by ${esc(g.loggedBy)}</small></li>`;
+      })
+      .join('');
+  }
+
+  $('log').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('msg');
+    msg.hidden = false;
+    if (!pa.value || !pb.value) return void (msg.innerHTML = '<span class="error">Pick both players.</span>');
+    if (slug(pa.value) === slug(pb.value)) return void (msg.innerHTML = '<span class="error">Pick two different players.</span>');
+    if (!side) return void (msg.innerHTML = '<span class="error">Tap who won.</span>');
+    const me = await askName();
+    if (!me) return void (msg.innerHTML = '<span class="error">Set your name first, so everyone can see who logged it.</span>');
+    const btn = $<HTMLButtonElement>('save');
+    btn.disabled = true;
+    msg.textContent = 'Saving…';
+    try {
+      const res = await createGame({
+        a: pa.value,
+        b: pb.value,
+        winner: side === 'a' ? pa.value : pb.value,
+        score: $<HTMLInputElement>('score').value.trim(),
+        loggedBy: me,
+      });
+      if (res.mode === 'url') {
+        window.open(res.url, '_blank', 'noopener');
+        msg.innerHTML = 'GitHub opened in a new tab. Press <b>Create</b> there.';
+      } else {
+        msg.innerHTML = 'Game saved!';
+        side = '';
+        pb.value = '';
+        $<HTMLInputElement>('score').value = '';
+        await load(true);
+      }
+    } catch (err) {
+      msg.innerHTML = `<span class="error">${esc((err as Error).message)}</span>`;
+    }
+    btn.disabled = false;
+  });
+
+  async function load(force = false) {
+    try {
+      const data = await fetchAll(force);
+      world = buildWorld(data);
+      games = [...data.games].sort((a, b) => b.playedAt.localeCompare(a.playedAt));
+      fillSelects();
+      renderBoard();
+    } catch (err) {
+      $('board').innerHTML = `<li class="empty"><b class="error">${esc((err as Error).message)}</b></li>`;
+    }
+  }
+  load();
+</script>

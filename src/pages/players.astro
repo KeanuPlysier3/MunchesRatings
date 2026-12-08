@@ -1,0 +1,103 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Players" active="players">
+  <h1 class="page-title">The <span class="tag">players</span></h1>
+  <p class="page-sub">Everyone who can be rated or play a 1v1. Missing someone? Add them.</p>
+
+  <form class="add-row" id="add-form" autocomplete="off">
+    <input id="add-name" maxlength="30" placeholder="New player's name" aria-label="New player's name" />
+    <button class="btn btn-lime" type="submit">Add</button>
+  </form>
+  <p class="form-msg" id="add-msg" hidden></p>
+
+  <label class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+    <input id="search" type="search" placeholder="Search a player" />
+  </label>
+
+  <ul class="rows" id="list"><li class="skeleton row-skel"></li><li class="skeleton row-skel"></li><li class="skeleton row-skel"></li></ul>
+  <div class="empty" id="error" hidden></div>
+</Layout>
+
+<script>
+  import { createPerson, fetchAll } from '../lib/api.ts';
+  import { esc } from '../lib/card.ts';
+  import { askName, href } from '../lib/config.ts';
+  import { avatar, buildWorld, personHref, type World } from '../lib/people.ts';
+  import { slug } from '../lib/roster.ts';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let world: World | null = null;
+
+  function render() {
+    if (!world) return;
+    const q = $<HTMLInputElement>('search').value.trim().toLowerCase();
+    const list = world.people
+      .filter((p) => !q || p.person.name.toLowerCase().includes(q) || p.sheets.some((s) => s.name.toLowerCase().includes(q)))
+      .sort((a, b) => (b.ovr ?? -1) - (a.ovr ?? -1) || a.person.name.localeCompare(b.person.name));
+    $('list').innerHTML = list
+      .map((p) => {
+        const nicks = [...new Set(p.sheets.map((s) => s.name).filter((n) => slug(n) !== p.person.id))];
+        const sub = [
+          p.sheets.length ? `${p.sheets.length} rating${p.sheets.length > 1 ? 's' : ''}` : 'Not rated yet',
+          p.elo ? `Elo ${p.elo.elo}` : '',
+          nicks.length ? `aka ${nicks.slice(0, 2).join(', ')}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        return `<li><a class="row" href="${personHref(href, p.person.id)}">
+          ${avatar(p)}
+          <span class="row-main"><b>${esc(p.person.name)}</b><small>${esc(sub)}</small></span>
+          <span class="ovr-pill${p.ovr === null ? ' none' : ''}">${p.ovr ?? '–'}</span>
+        </a></li>`;
+      })
+      .join('');
+    if (!list.length) $('list').innerHTML = `<li class="empty"><b>Nobody called “${esc(q)}”.</b></li>`;
+  }
+
+  $('search').addEventListener('input', render);
+
+  $('add-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = $<HTMLInputElement>('add-name');
+    const msg = $('add-msg');
+    const name = input.value.trim().replace(/\s+/g, ' ');
+    if (!name) return input.focus();
+    if (world?.roster.some((p) => p.id === slug(name))) {
+      msg.hidden = false;
+      msg.innerHTML = `<b>${esc(name)}</b> is already on the list.`;
+      return;
+    }
+    const me = await askName();
+    if (!me) return;
+    msg.hidden = false;
+    msg.textContent = 'Adding…';
+    try {
+      const res = await createPerson(name, me);
+      if (res.mode === 'url') {
+        window.open(res.url, '_blank', 'noopener');
+        msg.innerHTML = 'GitHub opened in a new tab. Press <b>Create</b> there.';
+        return;
+      }
+      input.value = '';
+      msg.innerHTML = `<b>${esc(name)}</b> was added.`;
+      world = buildWorld(await fetchAll(true));
+      render();
+    } catch (err) {
+      msg.innerHTML = `<span class="error">${esc((err as Error).message)}</span>`;
+    }
+  });
+
+  fetchAll()
+    .then((data) => {
+      world = buildWorld(data);
+      render();
+    })
+    .catch((err) => {
+      $('list').innerHTML = '';
+      $('error').hidden = false;
+      $('error').innerHTML = `<b class="error">${esc((err as Error).message)}</b>`;
+    });
+</script>

@@ -1,10 +1,28 @@
-// Talks to the GitHub REST API. Every player is one issue in this repo.
+// Talks to the GitHub REST API. Everything is an issue in this repo:
+//   🏀 stat sheets · 👤 added players · ⚔️ 1v1 games
 import { OWNER, REPO, TOKEN } from './config.ts';
-import { buildIssue, parseIssue, type Player, type PlayerData } from './model.ts';
+import {
+  buildGameIssue,
+  buildIssue,
+  buildPersonIssue,
+  parseGameIssue,
+  parseIssue,
+  parsePersonIssue,
+  type Game,
+  type PersonEntry,
+  type Player,
+  type PlayerData,
+} from './model.ts';
 
 const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-const CACHE_KEY = 'po:players';
+const CACHE_KEY = 'po:all';
 const CACHE_MS = 30_000;
+
+export interface AllData {
+  sheets: Player[];
+  people: PersonEntry[];
+  games: Game[];
+}
 
 function headers(json = false): Record<string, string> {
   const h: Record<string, string> = {
@@ -20,7 +38,7 @@ async function explain(res: Response): Promise<Error> {
   if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
     const reset = Number(res.headers.get('x-ratelimit-reset')) * 1000;
     const mins = Math.max(1, Math.ceil((reset - Date.now()) / 60000));
-    return new Error(`GitHub's hourly limit for reading data was reached. Try again in about ${mins} min.`);
+    return new Error(`GitHub's hourly limit was reached. Try again in about ${mins} min.`);
   }
   if (res.status === 404) return new Error(`Repository ${OWNER}/${REPO} was not found (or has issues turned off).`);
   if (res.status === 401) return new Error('The GitHub token is invalid or expired.');
@@ -31,16 +49,17 @@ async function explain(res: Response): Promise<Error> {
   return new Error(`GitHub error ${res.status}${msg ? `: ${msg}` : ''}`);
 }
 
-export async function fetchPlayers(force = false): Promise<Player[]> {
+/** Everything in one go (one request per 100 issues). */
+export async function fetchAll(force = false): Promise<AllData> {
   if (!force) {
     try {
       const c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-      if (c && Date.now() - c.t < CACHE_MS) return c.players;
+      if (c && Date.now() - c.t < CACHE_MS) return c.data;
     } catch {}
   }
-  const players: Player[] = [];
+  const data: AllData = { sheets: [], people: [], games: [] };
   for (let page = 1; page <= 10; page++) {
-    // no-cache: GitHub lets browsers reuse this list for 60 s, which hides brand-new players
+    // no-cache: GitHub lets browsers reuse this list for 60 s, which hides brand-new entries
     const res = await fetch(`${API}/issues?state=open&per_page=100&page=${page}&sort=created&direction=desc`, {
       headers: headers(),
       cache: 'no-cache',
@@ -48,18 +67,32 @@ export async function fetchPlayers(force = false): Promise<Player[]> {
     if (!res.ok) throw await explain(res);
     const issues: any[] = await res.json();
     for (const i of issues) {
-      const p = parseIssue(i);
-      if (p) players.push(p);
+      const sheet = parseIssue(i);
+      if (sheet) {
+        data.sheets.push(sheet);
+        continue;
+      }
+      const person = parsePersonIssue(i);
+      if (person) {
+        data.people.push(person);
+        continue;
+      }
+      const game = parseGameIssue(i);
+      if (game) data.games.push(game);
     }
     if (issues.length < 100) break;
   }
   try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), players }));
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), data }));
   } catch {}
-  return players;
+  return data;
 }
 
-/** One player, straight from GitHub (always fresh). null = doesn't exist or was closed. */
+export async function fetchPlayers(force = false): Promise<Player[]> {
+  return (await fetchAll(force)).sheets;
+}
+
+/** One stat sheet, straight from GitHub (always fresh). null = doesn't exist or was closed. */
 export async function fetchPlayer(id: number): Promise<Player | null> {
   const res = await fetch(`${API}/issues/${id}`, { headers: headers(), cache: 'no-cache' });
   if (res.status === 404 || res.status === 410) return null;
@@ -77,27 +110,39 @@ export function clearCache(): void {
 
 export type CreateResult = { mode: 'api'; id: number } | { mode: 'url'; url: string };
 
-/**
- * With a token: creates the issue directly.
- * Without one: returns a pre-filled "new issue" link (the visitor submits it with their own GitHub account).
- */
-export async function createPlayer(data: PlayerData): Promise<CreateResult> {
+async function createIssue(issue: { title: string; body: string }, fallback?: { title: string; body: string }): Promise<CreateResult> {
   if (!TOKEN) {
-    // a link can't hold a photo, so the visitor drops it into GitHub's form instead
-    const { title, body } = buildIssue(data, { withPhoto: false });
-    const url = `https://github.com/${OWNER}/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-    return { mode: 'url', url };
+    const f = fallback || issue;
+    return {
+      mode: 'url',
+      url: `https://github.com/${OWNER}/${REPO}/issues/new?title=${encodeURIComponent(f.title)}&body=${encodeURIComponent(f.body)}`,
+    };
   }
-  const { title, body } = buildIssue(data);
-  const res = await fetch(`${API}/issues`, {
-    method: 'POST',
-    headers: headers(true),
-    body: JSON.stringify({ title, body }),
-  });
+  const res = await fetch(`${API}/issues`, { method: 'POST', headers: headers(true), body: JSON.stringify(issue) });
   if (!res.ok) throw await explain(res);
-  const issue = await res.json();
   clearCache();
-  return { mode: 'api', id: issue.number };
+  return { mode: 'api', id: (await res.json()).number };
+}
+
+/** New stat sheet. Without a token a link can't hold a photo, so that version leaves it out. */
+export function createPlayer(data: PlayerData): Promise<CreateResult> {
+  return createIssue(buildIssue(data), buildIssue(data, { withPhoto: false }));
+}
+
+/** Save changes to an existing stat sheet (needs the token). */
+export async function updatePlayer(id: number, data: PlayerData): Promise<void> {
+  if (!TOKEN) throw new Error('Editing needs the site token. Ask the site owner to add it.');
+  const res = await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: headers(true), body: JSON.stringify(buildIssue(data)) });
+  if (!res.ok) throw await explain(res);
+  clearCache();
+}
+
+export function createPerson(name: string, addedBy: string): Promise<CreateResult> {
+  return createIssue(buildPersonIssue(name, addedBy));
+}
+
+export function createGame(g: Omit<Game, 'id' | 'playedAt'>): Promise<CreateResult> {
+  return createIssue(buildGameIssue(g));
 }
 
 export const hasToken = (): boolean => Boolean(TOKEN);

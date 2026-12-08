@@ -2,15 +2,15 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout active="players">
+<Layout active="stats">
   <section class="hero">
     <div class="hero-text">
       <h1>Rate your <span class="tag tag-orange">hoopers</span></h1>
       <p>Fill in 7 octagons. Get a player card. Roast your friends' ratings.</p>
-      <a class="btn btn-ink" id="hero-create" href="create/">Create a player</a>
+      <a class="btn btn-ink" id="hero-create" href="create/">Rate a player</a>
     </div>
     <div class="bars" id="bars" aria-label="Stats">
-      <div class="bar b1"><b id="st-players">–</b><span>Players</span></div>
+      <div class="bar b1"><b id="st-players">–</b><span>Stat sheets</span></div>
       <div class="bar b2"><b id="st-raters">–</b><span>Raters</span></div>
       <div class="bar b3"><b id="st-top">–</b><span>Top OVR</span></div>
     </div>
@@ -19,7 +19,7 @@ import Layout from '../layouts/Layout.astro';
   <section class="filters">
     <label class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-      <input id="search" type="search" placeholder="Search a player or team" />
+      <input id="search" type="search" placeholder="Search a name, nickname or team" />
     </label>
     <div class="chips" id="creators" aria-label="Filter by creator"></div>
   </section>
@@ -27,7 +27,7 @@ import Layout from '../layouts/Layout.astro';
   <section>
     <div class="list-head">
       <h2 id="result-title"></h2>
-      <select id="sort" aria-label="Sort players">
+      <select id="sort" aria-label="Sort stat sheets">
         <option value="new">Newest</option>
         <option value="ovr">Best OVR</option>
         <option value="name">A–Z</option>
@@ -41,7 +41,7 @@ import Layout from '../layouts/Layout.astro';
 <script>
   import { fetchPlayers } from '../lib/api.ts';
   import { cardHTML, esc } from '../lib/card.ts';
-  import { askName, getCreator, href } from '../lib/config.ts';
+  import { getCreator, href } from '../lib/config.ts';
   import { overall, sameName, type Player } from '../lib/model.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -82,27 +82,25 @@ import Layout from '../layouts/Layout.astro';
     const chip = (name: string, n: number, on: boolean) =>
       `<button type="button" class="chip${on ? ' on' : ''}" data-name="${esc(name)}">${name ? esc(name) + (sameName(name, me) ? ' (you)' : '') : 'Everyone'}<span>${n}</span></button>`;
     chips.innerHTML = chip('', players.length, !filter) + list.map((c) => chip(c.name, c.n, !!filter && sameName(filter, c.name))).join('');
-    document.getElementById('tab-mine')?.classList.toggle('on', !!me && !!filter && sameName(filter, me));
-    document.querySelector('.tabbar a[href$="/"]:not(.plus)')?.classList.toggle('on', !(me && filter && sameName(filter, me)));
   }
 
   function render() {
     renderChips();
     const q = search.value.trim().toLowerCase();
     let list = players.filter((p) => !filter || sameName(p.creator, filter));
-    if (q) list = list.filter((p) => `${p.name} ${p.team} ${p.position}`.toLowerCase().includes(q));
+    if (q) list = list.filter((p) => `${p.name} ${p.person} ${p.team} ${p.position}`.toLowerCase().includes(q));
     if (sort.value === 'ovr') list = [...list].sort((a, b) => overall(b.ratings) - overall(a.ratings));
     if (sort.value === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     const me = getCreator();
     $('result-title').innerHTML = !filter
-      ? 'All <span class="tag">players</span>'
+      ? 'All <span class="tag">stats</span>'
       : sameName(filter, me)
-        ? 'Your <span class="tag">players</span>'
+        ? 'Your <span class="tag">stats</span>'
         : `Rated by <span class="tag tag-purple">${esc(filter)}</span>`;
     grid.innerHTML = list.map((p) => cardHTML(p, { href: href(`player/?id=${p.id}`) })).join('');
     empty.hidden = list.length > 0;
     if (!list.length) {
-      empty.innerHTML = `<b>${q ? 'Nobody found.' : filter ? 'No players here yet.' : 'No players yet.'}</b><a class="btn btn-lime" href="${href('create/')}">Create a player</a>`;
+      empty.innerHTML = `<b>${q ? 'Nothing found.' : filter ? 'No stat sheets here yet.' : 'No stat sheets yet.'}</b><a class="btn btn-lime" href="${href('create/')}">Rate a player</a>`;
     }
   }
 
@@ -113,15 +111,6 @@ import Layout from '../layouts/Layout.astro';
   search.addEventListener('input', render);
   sort.addEventListener('change', render);
 
-  // "Mine" tab
-  async function showMine() {
-    const me = await askName();
-    if (me) setFilter(me);
-  }
-  document.getElementById('tab-mine')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    showMine();
-  });
   window.addEventListener('creator-change', () => players.length && render());
 
   async function load() {
@@ -138,7 +127,5 @@ import Layout from '../layouts/Layout.astro';
       empty.innerHTML = `<b class="error">${esc((err as Error).message)}</b><button class="btn btn-line" type="button" onclick="location.reload()">Try again</button>`;
     }
   }
-  load().then(() => {
-    if (params.get('mine')) showMine();
-  });
+  load();
 </script>

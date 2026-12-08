@@ -2,18 +2,18 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Player">
-  <a class="back" id="back" href="./">← All players</a>
+<Layout title="Stat sheet" active="stats">
+  <a class="back" id="back" href="./">← All stats</a>
   <div id="root"><div class="skeleton tall"></div></div>
 </Layout>
 
 <script>
-  import { CATEGORIES, MAX } from '../lib/attributes.ts';
   import { fetchPlayer, fetchPlayers } from '../lib/api.ts';
   import { cardHTML, esc } from '../lib/card.ts';
-  import { href } from '../lib/config.ts';
-  import { categoryAverage, categoryRating, overall, type Player } from '../lib/model.ts';
-  import { radarSVG } from '../lib/radar.ts';
+  import { getCreator, href } from '../lib/config.ts';
+  import { overall, sameName, type Player } from '../lib/model.ts';
+  import { renderOctagons } from '../lib/octagons.ts';
+  import { buildRoster, personIdOf } from '../lib/roster.ts';
 
   const root = document.getElementById('root')!;
   const params = new URLSearchParams(location.search);
@@ -23,102 +23,75 @@ import Layout from '../layouts/Layout.astro';
   let player: Player;
   let all: Player[] = [];
   let other: Player | null = null;
-  let tab = 'overview';
 
-  const overviewVals = (p: Player) => CATEGORIES.map((c) => Math.round(categoryAverage(p.ratings, c.key) * 10) / 10);
-
-  function chartBlock(): string {
-    const isOverview = tab === 'overview';
-    const c = CATEGORIES.find((x) => x.key === tab);
-    const labels = isOverview ? CATEGORIES.map((x) => x.name) : c!.attributes;
-    const a = isOverview ? overviewVals(player) : player.ratings[c!.key];
-    const b = other ? (isOverview ? overviewVals(other) : other.ratings[c!.key]) : null;
-    const rows = labels
-      .map((l, i) => {
-        const pct = (a[i] / MAX) * 100;
-        const pctB = b ? (b[i] / MAX) * 100 : 0;
-        return `<li><span class="sl-name">${esc(l)}</span>
-          <span class="sl-bars"><i style="width:${pct}%"></i>${b ? `<i class="b" style="width:${pctB}%"></i>` : ''}</span>
-          <b>${Number.isInteger(a[i]) ? a[i] : a[i].toFixed(1)}</b>${b ? `<b class="b">${Number.isInteger(b[i]) ? b[i] : b[i].toFixed(1)}</b>` : ''}</li>`;
-      })
-      .join('');
-    const score = isOverview ? overall(player.ratings) : categoryRating(player.ratings, c!.key);
-    return `<div class="chart-card">
-        <div class="chart-head"><h2>${isOverview ? 'Overview' : esc(c!.name)}</h2><span class="score-pill">${score}</span></div>
-        ${radarSVG({ labels, a, b })}
-      </div>
-      <ul class="statlist${b ? ' cmp' : ''}">${rows}</ul>`;
-  }
+  const PENCIL =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>'; // Lucide "pencil"
 
   function render() {
     document.title = `${player.name} · Munches Ratings`;
     const date = new Date(player.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const edited = player.updatedAt && player.updatedAt.slice(0, 16) !== player.createdAt.slice(0, 16);
+    const personId = personIdOf(player, buildRoster(all));
+    const personName = player.person || player.name;
+    const mine = sameName(player.creator, getCreator());
     const options = all
       .filter((x) => x.id !== player.id)
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((x) => `<option value="${x.id}" ${other?.id === x.id ? 'selected' : ''}>${esc(x.name)} · ${overall(x.ratings)} (by ${esc(x.creator)})</option>`)
       .join('');
-    const tabs = [{ key: 'overview', name: 'Overview', color: 'ink' }, ...CATEGORIES]
-      .map((t) => `<button type="button" class="tab${tab === t.key ? ' on' : ''}" data-tab="${t.key}" data-color="${t.color}">${esc(t.name)}</button>`)
-      .join('');
+    const toast = params.get('new') ? 'Stats saved!' : params.get('saved') ? 'Changes saved!' : '';
 
     root.innerHTML = `
-      ${params.get('new') ? '<p class="toast">Player saved!</p>' : ''}
+      ${toast ? `<p class="toast">${toast}</p>` : ''}
       <section class="player-top">
         <div class="player-card">${cardHTML(player, { large: true })}</div>
         <div class="player-info">
-          <p class="byline">Rated by <a href="${href(`?by=${encodeURIComponent(player.creator)}`)}">${esc(player.creator)}</a> · ${date}</p>
+          <p class="byline">Stats by <a href="${href(`?by=${encodeURIComponent(player.creator)}`)}">${esc(player.creator)}</a> · ${date}${edited ? ' · edited' : ''}</p>
+          ${
+            personId
+              ? `<a class="person-link" href="${href(`person/?id=${encodeURIComponent(personId)}`)}"><span>Real player</span><b>${esc(personName)}</b><i>→</i></a>`
+              : ''
+          }
+          ${mine ? `<a class="btn btn-ink edit-btn" href="${href(`create/?edit=${player.id}`)}">${PENCIL}Edit my stats</a>` : ''}
           <label class="compare">
             <span>Compare with</span>
             <select id="cmp"><option value="">Nobody</option>${options}</select>
           </label>
-          ${
-            other
-              ? `<div class="legend"><span class="l-a">${esc(player.name)}</span><span class="l-b">${esc(other.name)}</span></div>`
-              : ''
-          }
+          ${other ? `<div class="legend"><span class="l-a">${esc(player.name)}</span><span class="l-b">${esc(other.name)}</span></div>` : ''}
         </div>
       </section>
       <h2 class="sec-title">The <span class="tag">octagons</span></h2>
-      <nav class="tabs" id="tabs">${tabs}</nav>
-      <section id="chart-area">${chartBlock()}</section>
+      <div id="oct"></div>
       <p class="source">Saved as <a href="${esc(player.url)}" target="_blank" rel="noopener">GitHub issue #${player.id}</a></p>`;
 
+    renderOctagons(document.getElementById('oct')!, player.ratings, other?.ratings ?? null);
     document.getElementById('cmp')!.addEventListener('change', (e) => {
       const v = Number((e.target as HTMLSelectElement).value);
       other = all.find((x) => x.id === v) || null;
       const u = new URL(location.href);
       if (other) u.searchParams.set('vs', String(v));
       else u.searchParams.delete('vs');
-      u.searchParams.delete('new');
-      params.delete('new');
+      ['new', 'saved'].forEach((k) => (u.searchParams.delete(k), params.delete(k)));
       history.replaceState(null, '', u);
       render();
-    });
-    document.getElementById('tabs')!.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('button.tab') as HTMLButtonElement | null;
-      if (!b) return;
-      tab = b.dataset.tab!;
-      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t === b));
-      b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-      document.getElementById('chart-area')!.innerHTML = chartBlock();
     });
   }
 
   async function load() {
     if (!id) {
-      root.innerHTML = '<div class="empty"><b>No player selected.</b></div>';
+      root.innerHTML = '<div class="empty"><b>No stat sheet selected.</b></div>';
       return;
     }
     try {
-      // the player itself comes straight from GitHub, so a just-saved player always shows up
+      // the sheet itself comes straight from GitHub, so a just-saved sheet always shows up
       const p = await fetchPlayer(id);
       if (!p) {
-        root.innerHTML = '<div class="empty"><b>This player does not exist (anymore).</b></div>';
+        root.innerHTML = '<div class="empty"><b>This stat sheet does not exist (anymore).</b></div>';
         return;
       }
       player = p;
       render();
+      window.addEventListener('creator-change', render);
       // the list is only needed for "Compare with"
       try {
         all = await fetchPlayers(true);
@@ -126,7 +99,7 @@ import Layout from '../layouts/Layout.astro';
         other = all.find((x) => x.id === Number(params.get('vs'))) || null;
         render();
       } catch {
-        // compare list failed (e.g. rate limit) – the player page still works
+        // compare list failed (e.g. rate limit) – the page still works
       }
     } catch (err) {
       root.innerHTML = `<div class="empty"><b class="error">${esc((err as Error).message)}</b></div>`;

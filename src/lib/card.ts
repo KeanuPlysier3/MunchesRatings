@@ -29,12 +29,17 @@ function nameSize(name: string): string {
   return longest > 11 ? ' xlong' : longest > 8 ? ' long' : '';
 }
 
-export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean } = {}): string {
+export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean; meta?: string } = {}): string {
   const ovr = overall(p.ratings);
   const t = tier(ovr);
   const tag = opts.href ? 'a' : 'div';
   const hrefAttr = opts.href ? ` href="${esc(opts.href)}"` : '';
-  const meta = opts.large ? [p.number ? `#${p.number}` : '', p.team].filter(Boolean).join(' · ') || 'Free agent' : `by ${p.creator}`;
+  const real = p.person && p.person.trim().toLowerCase() !== p.name.trim().toLowerCase() ? p.person : '';
+  const meta =
+    opts.meta ??
+    (opts.large
+      ? [real ? `= ${real}` : '', p.number ? `#${p.number}` : '', p.team].filter(Boolean).join(' · ') || 'Free agent'
+      : `${real ? `${real} · ` : ''}by ${p.creator}`);
   return `<${tag} class="pcard t-${t.key}${opts.large ? ' pcard-lg' : ''}"${hrefAttr}>
   <div class="pcard-photo">
     ${photoHTML(p.photo, p.name)}

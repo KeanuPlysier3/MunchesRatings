@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Create player" active="create" hideNav>
+<Layout title="Rate a player" active="create" hideNav>
   <div class="progress">
     <span id="step-count">Step 1/9</span>
     <button type="button" class="link" id="reset">Start over</button>
@@ -10,7 +10,8 @@ import Layout from '../layouts/Layout.astro';
 
   <!-- step 0: player info -->
   <section class="step" id="step-info">
-    <h1 class="step-title">New <span class="tag">player</span></h1>
+    <h1 class="step-title" id="info-title">Rate a <span class="tag">player</span></h1>
+    <p class="error banner-error" id="locked" hidden></p>
     <div class="info-grid">
       <div class="photo-pick" id="photo-pick">
         <input type="file" id="photo-input" accept="image/*" hidden />
@@ -22,7 +23,11 @@ import Layout from '../layouts/Layout.astro';
         <p class="error" id="photo-error" hidden></p>
       </div>
       <div class="fields">
-        <label class="field">Player name<input id="f-name" maxlength="40" placeholder="e.g. Stephen Curry" autocomplete="off" /></label>
+        <label class="field">Who is it?
+          <select id="f-person"></select>
+        </label>
+        <label class="field" id="new-person-field" hidden>Name of the new player<input id="f-person-new" maxlength="30" placeholder="e.g. Wout" autocomplete="off" /></label>
+        <label class="field">Nickname on the card <span class="opt">(optional)</span><input id="f-name" maxlength="40" placeholder="e.g. Rasmiel" autocomplete="off" /></label>
         <div class="field">
           Position
           <div class="seg" id="f-position">
@@ -71,21 +76,36 @@ import Layout from '../layouts/Layout.astro';
 
 <script>
   import { CATEGORIES, MAX, MIN } from '../lib/attributes.ts';
-  import { createPlayer, hasToken } from '../lib/api.ts';
+  import { createPlayer, fetchAll, fetchPlayer, hasToken, updatePlayer } from '../lib/api.ts';
+  import { buildRoster, slug, type Person } from '../lib/roster.ts';
   import { cardHTML, esc, photoHTML } from '../lib/card.ts';
   import { getCreator, href, setCreator } from '../lib/config.ts';
-  import { categoryAverage, categoryRating, clamp, emptyRatings, sanitize, type PlayerData } from '../lib/model.ts';
+  import { categoryAverage, categoryRating, clamp, emptyRatings, sameName, sanitize, type PlayerData } from '../lib/model.ts';
   import { fileToPhoto } from '../lib/photo.ts';
   import { icon } from '../lib/icons.ts';
   import { nearestAxis, radarSVG, valueOnAxis, VB_H, VB_W } from '../lib/radar.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const DRAFT = 'po:draft';
+  const params = new URLSearchParams(location.search);
+  const editId = Number(params.get('edit')) || 0; // editing an existing stat sheet
+  const DRAFT = editId ? `po:edit:${editId}` : 'po:draft';
+  let roster: Person[] = buildRoster();
+  let original: PlayerData | null = null;
   const LAST = CATEGORIES.length + 1;
   const stepNames = ['Player', ...CATEGORIES.map((c) => c.name), 'Review'];
 
-  const fresh = (): PlayerData => ({ creator: getCreator(), name: '', position: 'PG', number: '', team: '', photo: '', ratings: emptyRatings() });
-  let data: PlayerData = loadDraft();
+  const fresh = (): PlayerData => ({
+    creator: getCreator(),
+    name: '',
+    person: params.get('person') || '',
+    position: 'PG',
+    number: '',
+    team: '',
+    photo: '',
+    ratings: emptyRatings(),
+  });
+  let data: PlayerData = editId ? fresh() : loadDraft();
+  if (!editId && params.get('person')) data.person = params.get('person')!;
   let step = 0;
   let active = -1;
 
@@ -116,15 +136,17 @@ import Layout from '../layouts/Layout.astro';
     $('step-count').textContent = `Step ${step + 1}/${stepNames.length}`;
   }
   $('reset').addEventListener('click', () => {
-    if (!confirm('Throw away this player and start over?')) return;
+    if (!confirm(editId ? 'Undo all your changes?' : 'Throw away this player and start over?')) return;
     localStorage.removeItem(DRAFT);
-    data = fresh();
+    data = original ? structuredClone(original) : fresh();
     go(0);
   });
 
   // ---------- step 0: info ----------
   const fCreator = $<HTMLInputElement>('f-creator');
   const fName = $<HTMLInputElement>('f-name');
+  const fPerson = $<HTMLSelectElement>('f-person');
+  const fPersonNew = $<HTMLInputElement>('f-person-new');
   const fNumber = $<HTMLInputElement>('f-number');
   const fTeam = $<HTMLInputElement>('f-team');
   const fPos = $('f-position');
@@ -137,23 +159,42 @@ import Layout from '../layouts/Layout.astro';
     $('photo-box').classList.toggle('has', !!data.photo);
     $('photo-actions').hidden = !data.photo;
   }
+  function fillPeople() {
+    const current = roster.find((p) => p.id === slug(data.person));
+    const isNew = !!data.person && !current;
+    fPerson.innerHTML =
+      `<option value="">Pick a player</option>` +
+      roster.map((p) => `<option value="${esc(p.name)}" ${current?.id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('') +
+      `<option value="__new" ${isNew ? 'selected' : ''}>+ Someone new…</option>`;
+    $('new-person-field').hidden = fPerson.value !== '__new';
+    if (isNew) fPersonNew.value = data.person;
+  }
   function fillInfo() {
     fCreator.value = data.creator || getCreator();
-    fName.value = data.name;
+    fName.value = sameName(data.name, data.person) ? '' : data.name;
+    fillPeople();
     fNumber.value = data.number;
     fTeam.value = data.team;
     fPos.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === data.position));
     renderPhoto();
   }
   function readInfo() {
-    data.creator = fCreator.value.trim();
-    data.name = fName.value.trim();
+    if (!editId) data.creator = fCreator.value.trim();
+    data.person = (fPerson.value === '__new' ? fPersonNew.value : fPerson.value).trim().replace(/\s+/g, ' ');
+    const known = roster.find((p) => p.id === slug(data.person));
+    if (known) data.person = known.name;
+    data.name = fName.value.trim() || data.person;
     data.number = fNumber.value.replace(/[^0-9]/g, '').slice(0, 2);
     data.team = fTeam.value.trim();
     saveDraft();
   }
-  const infoValid = () => Boolean(data.creator.trim() && data.name.trim());
-  [fName, fNumber, fTeam].forEach((el) => el.addEventListener('input', readInfo));
+  const infoValid = () => Boolean(data.creator.trim() && data.person.trim());
+  [fName, fNumber, fTeam, fPersonNew].forEach((el) => el.addEventListener('input', readInfo));
+  fPerson.addEventListener('change', () => {
+    $('new-person-field').hidden = fPerson.value !== '__new';
+    if (fPerson.value === '__new') fPersonNew.focus();
+    readInfo();
+  });
   fCreator.addEventListener('input', () => {
     readInfo();
     setCreator(data.creator);
@@ -280,7 +321,9 @@ import Layout from '../layouts/Layout.astro';
       a: CATEGORIES.map((c) => Math.round(categoryAverage(data.ratings, c.key) * 10) / 10),
     });
     $('submit-box').innerHTML = hasToken()
-      ? `Saving puts <b>${esc(data.name)}</b> online, rated by <b>${esc(data.creator)}</b>.`
+      ? editId
+        ? `Saving updates your stat sheet for <b>${esc(data.person)}</b>.`
+        : `Saving puts your stats for <b>${esc(data.person)}</b> online, rated by <b>${esc(data.creator)}</b>.`
       : `Saving opens GitHub with your player filled in. Press <b>Create</b> there (you need a free GitHub account).${data.photo ? ' Your photo can\'t be sent along that way: drag it into the GitHub form.' : ''}`;
   }
 
@@ -289,6 +332,12 @@ import Layout from '../layouts/Layout.astro';
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
+      if (editId) {
+        await updatePlayer(editId, data);
+        localStorage.removeItem(DRAFT);
+        location.href = href(`player/?id=${editId}&saved=1`);
+        return;
+      }
       const res = await createPlayer(data);
       if (res.mode === 'api') {
         localStorage.removeItem(DRAFT);
@@ -311,7 +360,7 @@ import Layout from '../layouts/Layout.astro';
     const err = $('info-error');
     if (i > 0 && !infoValid()) {
       err.hidden = false;
-      err.textContent = !data.name ? 'Give your player a name first.' : 'Fill in your own name too.';
+      err.textContent = !data.person ? 'Pick who you are rating first.' : 'Fill in your own name too, so everyone can see who wrote the stats.';
       i = 0;
     } else err.hidden = true;
     step = Math.max(0, Math.min(LAST, i));
@@ -323,12 +372,53 @@ import Layout from '../layouts/Layout.astro';
     else if (step === LAST) renderReview();
     else renderCategory();
     $<HTMLButtonElement>('back').textContent = step === 0 ? 'Cancel' : 'Back';
-    $('next').textContent = step === LAST ? (hasToken() ? 'Save player' : 'Save via GitHub') : step === CATEGORIES.length ? 'Review' : `Next: ${stepNames[step + 1]}`;
+    $('next').textContent =
+      step === LAST ? (editId ? 'Save changes' : hasToken() ? 'Save player' : 'Save via GitHub') : step === CATEGORIES.length ? 'Review' : `Next: ${stepNames[step + 1]}`;
     renderProgress();
     window.scrollTo({ top: 0 });
   }
-  $('back').addEventListener('click', () => (step === 0 ? (location.href = href('')) : go(step - 1)));
+  $('back').addEventListener('click', () => (step === 0 ? (location.href = editId ? href(`player/?id=${editId}`) : href('')) : go(step - 1)));
   $('next').addEventListener('click', () => (step === LAST ? submit() : go(step + 1)));
+
+  // the full player list (people added in the Players tab etc.)
+  fetchAll()
+    .then((all) => {
+      roster = buildRoster(all.sheets, all.people, all.games);
+      if (step === 0) fillPeople();
+    })
+    .catch(() => {});
+
+  if (editId) {
+    $('info-title').innerHTML = 'Edit <span class="tag">stats</span>';
+    $('reset').textContent = 'Undo changes';
+    fCreator.readOnly = true;
+    $('step-info').classList.add('loading');
+    fetchPlayer(editId)
+      .then((sheet) => {
+        $('step-info').classList.remove('loading');
+        const lock = (msg: string) => {
+          $('locked').hidden = false;
+          $('locked').innerHTML = msg;
+          $<HTMLButtonElement>('next').disabled = true;
+        };
+        if (!sheet) return lock('This stat sheet does not exist anymore.');
+        if (!sameName(sheet.creator, getCreator()))
+          return lock(`Only <b>${esc(sheet.creator)}</b> can edit this stat sheet. Your name is set to <b>${esc(getCreator() || 'nothing')}</b>.`);
+        const { id, url, createdAt, updatedAt, ...rest } = sheet;
+        original = structuredClone(rest);
+        // continue an unfinished edit of this same sheet, if there is one
+        let saved: PlayerData | null = null;
+        try {
+          saved = sanitize(JSON.parse(localStorage.getItem(DRAFT) || 'null'));
+        } catch {}
+        data = saved && sameName(saved.creator, sheet.creator) ? saved : structuredClone(rest);
+        go(0);
+      })
+      .catch((e) => {
+        $('locked').hidden = false;
+        $('locked').textContent = (e as Error).message;
+      });
+  }
 
   go(0);
 </script>

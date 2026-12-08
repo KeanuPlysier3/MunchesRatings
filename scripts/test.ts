@@ -4,6 +4,9 @@ import { CATEGORIES } from '../src/lib/attributes.ts';
 import { buildIssue, emptyRatings, overall, parseIssue, sanitize, tier, to99 } from '../src/lib/model.ts';
 import { nearestAxis, radarSVG, valueOnAxis, wrap, CX, CY, R } from '../src/lib/radar.ts';
 import { cardHTML } from '../src/lib/card.ts';
+import { averageRatings, buildGameIssue, buildPersonIssue, parseGameIssue, parsePersonIssue } from '../src/lib/model.ts';
+import { buildRoster, personIdOf, slug } from '../src/lib/roster.ts';
+import { leaderboard, START } from '../src/lib/elo.ts';
 
 for (const c of CATEGORIES) assert.equal(c.attributes.length, 8, `${c.name} should have 8 attributes`);
 
@@ -60,5 +63,45 @@ assert.equal(dropped.photo, 'https://github.com/user-attachments/assets/abc-123'
 assert.deepEqual(wrap('Layup'), ['Layup']);
 assert.deepEqual(wrap('Lateral Quickness'), ['Lateral', 'Quickness']);
 for (const c of CATEGORIES) for (const a of c.attributes) assert.ok(wrap(a).length <= 2 && wrap(a).every((l) => l.length <= 12), a);
+
+// person tag
+const tagged = sanitize({ ...data, name: 'Rasmiel', person: 'Rashid' })!;
+assert.equal(parseIssue({ number: 9, body: buildIssue(tagged).body })!.person, 'Rashid');
+assert.ok(buildIssue(tagged).title.includes('Rasmiel (Rashid)'));
+
+// roster
+assert.equal(slug('Noah VNH'), 'noah-vnh');
+const roster = buildRoster([{ ...tagged, id: 1, url: '', createdAt: '', updatedAt: '', person: 'Zeno' } as any], [{ id: 2, name: 'Wout', addedBy: 'Keanu' }]);
+assert.equal(roster.length, 22);
+assert.ok(roster.some((p) => p.id === 'zeno') && roster.some((p) => p.id === 'wout'));
+assert.equal(buildRoster([], [{ id: 3, name: 'rashid', addedBy: 'x' }]).length, 20); // no duplicates
+assert.equal(personIdOf({ person: 'Rashid', name: 'Rasmiel' }, roster), 'rashid');
+assert.equal(personIdOf({ person: '', name: 'Keanu' }, roster), 'keanu');
+assert.equal(personIdOf({ person: '', name: 'Nigy' }, roster), null);
+
+// averages
+const r1 = emptyRatings(); const r2 = emptyRatings();
+r1.shooting[0] = 20; r2.shooting[0] = 15;
+assert.equal(averageRatings([r1, r2]).shooting[0], 17.5);
+
+// people + games issues
+assert.equal(parsePersonIssue({ number: 4, body: buildPersonIssue('Wout', 'Keanu').body })!.name, 'Wout');
+const gi = buildGameIssue({ a: 'Keanu', b: 'Rashid', winner: 'Rashid', score: '21-15', loggedBy: 'Keanu' });
+const g = parseGameIssue({ number: 5, body: gi.body, created_at: '2026-12-09T10:00:00Z' })!;
+assert.equal(g.winner, 'Rashid');
+assert.equal(parseGameIssue({ number: 6, body: buildGameIssue({ a: 'X', b: 'Y', winner: 'Z', score: '', loggedBy: 'k' }).body }), null);
+assert.equal(parseIssue({ body: gi.body }), null); // a game is not a stat sheet
+
+// elo
+const games = [
+  { id: 1, a: 'Keanu', b: 'Rashid', winner: 'Rashid', score: '', loggedBy: 'k', playedAt: '2026-12-01' },
+  { id: 2, a: 'Keanu', b: 'Rashid', winner: 'Rashid', score: '', loggedBy: 'k', playedAt: '2026-12-02' },
+  { id: 3, a: 'Keanu', b: 'Niels', winner: 'Keanu', score: '', loggedBy: 'k', playedAt: '2026-12-03' },
+];
+const lb = leaderboard(games);
+assert.equal(lb[0].id, 'rashid');
+assert.equal(lb[0].wins, 2);
+assert.equal(lb.find((r) => r.id === 'keanu')!.form.join(''), 'WLL');
+assert.ok(Math.abs(lb.reduce((s, r) => s + r.elo, 0) - START * 3) <= 1); // points move between players (±1 rounding)
 
 console.log('All tests passed ✔');
