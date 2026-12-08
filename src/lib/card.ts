@@ -1,4 +1,4 @@
-// Player card (2K / FIFA style) as an HTML string.
+// Player card as an HTML string. Flat colours, thick ink outline, sticker OVR.
 import { CATEGORIES } from './attributes.ts';
 import { categoryRating, overall, tier, type PlayerData } from './model.ts';
 
@@ -6,13 +6,13 @@ export function esc(s: string): string {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
+/** Person silhouette used when there is no photo. */
+export const PLACEHOLDER = `<svg class="ph" viewBox="0 0 80 100" aria-hidden="true"><circle cx="40" cy="36" r="17"/><path d="M8 100c0-21 14-35 32-35s32 14 32 35z"/></svg>`;
+
+export function photoHTML(photo: string, name: string): string {
+  return photo
+    ? `<img src="${esc(photo)}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
+    : PLACEHOLDER;
 }
 
 export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean } = {}): string {
@@ -20,22 +20,16 @@ export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean }
   const t = tier(ovr);
   const tag = opts.href ? 'a' : 'div';
   const hrefAttr = opts.href ? ` href="${esc(opts.href)}"` : '';
-  const stats = CATEGORIES.map(
-    (c) => `<li><b>${categoryRating(p.ratings, c.key)}</b><span>${c.short}</span></li>`,
-  ).join('');
-  return `<${tag} class="pcard tier-${t.key}${opts.large ? ' pcard-lg' : ''}"${hrefAttr}>
-  <div class="pcard-shine"></div>
-  <div class="pcard-top">
-    <div class="pcard-ovr"><strong>${ovr}</strong><span>OVR</span></div>
-    <div class="pcard-pos">${esc(p.position)}</div>
-    <div class="pcard-tier">${t.label}</div>
-  </div>
-  <div class="pcard-face" data-num="${esc(p.number || '')}">
-    <span class="pcard-initials">${esc(initials(p.name))}</span>
+  const stats = CATEGORIES.map((c) => `<li><b>${categoryRating(p.ratings, c.key)}</b><span>${c.short}</span></li>`).join('');
+  return `<${tag} class="pcard t-${t.key}${opts.large ? ' pcard-lg' : ''}"${hrefAttr}>
+  <div class="pcard-photo">
+    ${photoHTML(p.photo, p.name)}
+    <div class="pcard-ovr"><b>${ovr}</b><span>OVR</span></div>
+    <div class="pcard-pos">${esc(p.position)}${p.number ? ` <i>#${esc(p.number)}</i>` : ''}</div>
   </div>
   <div class="pcard-name">${esc(p.name)}</div>
-  <div class="pcard-team">${esc(p.team || 'Free agent')}${p.number ? ` · #${esc(p.number)}` : ''}</div>
-  <ul class="pcard-stats">${stats}</ul>
-  <div class="pcard-by">rated by ${esc(p.creator)}</div>
+  <div class="pcard-team">${esc(p.team || 'Free agent')}</div>
+  <ul class="pcard-stats">${stats}<li class="tier"><span>${t.label}</span></li></ul>
+  <div class="pcard-by">by ${esc(p.creator)}</div>
 </${tag}>`;
 }

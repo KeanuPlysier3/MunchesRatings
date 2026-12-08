@@ -16,6 +16,7 @@ export interface Category {
   short: string; // 3-letter code shown on the player card
   description: string;
   attributes: string[];
+  color: string; // theme colour for headers / tabs
 }
 
 export const MIN = 1;
@@ -27,6 +28,7 @@ export const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 export const CATEGORIES: Category[] = [
   {
     key: 'shooting',
+    color: 'lime',
     name: 'Shooting',
     short: 'SHO',
     description: 'Jumpers from everywhere on the floor.',
@@ -34,6 +36,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'inside',
+    color: 'orange',
     name: 'Inside Scoring',
     short: 'INS',
     description: 'Finishing at the rim and in the post.',
@@ -41,6 +44,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'playmaking',
+    color: 'pink',
     name: 'Playmaking',
     short: 'PLY',
     description: 'Handling the ball and creating for others.',
@@ -48,6 +52,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'defense',
+    color: 'cyan',
     name: 'Defense',
     short: 'DEF',
     description: 'Stopping the other team.',
@@ -55,6 +60,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'rebounding',
+    color: 'lime',
     name: 'Rebounding',
     short: 'REB',
     description: 'Owning the glass.',
@@ -62,6 +68,7 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'athleticism',
+    color: 'orange',
     name: 'Athleticism',
     short: 'ATH',
     description: 'Raw physical tools.',
@@ -69,9 +76,10 @@ export const CATEGORIES: Category[] = [
   },
   {
     key: 'mental',
+    color: 'pink',
     name: 'Mental',
     short: 'MEN',
     description: 'Basketball brain and intangibles.',
-    attributes: ['Basketball IQ', 'Clutch', 'Leadership', 'Composure', 'Work Ethic', 'Coachability', 'Competitiveness', 'Potential'],
+    attributes: ['Basketball IQ', 'Clutch', 'Leadership', 'Composure', 'Work Ethic', 'Coachability', 'Competitive', 'Potential'],
   },
 ];

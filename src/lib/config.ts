@@ -28,3 +28,25 @@ export function setCreator(name: string): void {
   } catch {}
   window.dispatchEvent(new CustomEvent('creator-change', { detail: name.trim() }));
 }
+
+/** Opens the "What's your name?" sheet. Resolves with the name ('' if skipped). */
+export function askName(force = false): Promise<string> {
+  const current = getCreator();
+  if (current && !force) return Promise.resolve(current);
+  const dialog = document.getElementById('name-sheet') as HTMLDialogElement | null;
+  const input = document.getElementById('name-input') as HTMLInputElement | null;
+  if (!dialog || !input) return Promise.resolve(current);
+  input.value = current;
+  dialog.showModal();
+  setTimeout(() => input.focus(), 50);
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      'close',
+      () => {
+        if (dialog.returnValue === 'ok' && input.value.trim()) setCreator(input.value);
+        resolve(getCreator());
+      },
+      { once: true },
+    );
+  });
+}

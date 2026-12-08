@@ -1,18 +1,23 @@
 // Draws the octagon (radar) chart as an SVG string.
-// Green = the player, blue = optional comparison player (like the reference image).
+// Lime = the player, pink = optional comparison player.
+// Labels wrap onto two lines and text is big, so it stays readable on a phone.
 import { MAX } from './attributes.ts';
 
-export const VB_W = 900;
-export const VB_H = 590;
+export const VB_W = 760;
+export const VB_H = 600;
 export const CX = VB_W / 2;
-export const CY = VB_H / 2 + 4;
-export const R = 178;
+export const CY = VB_H / 2;
+export const R = 168;
 
-export const GREEN = '#22e3a0';
-export const BLUE = '#4fc3f7';
+export const LIME = '#c6f432';
+export const PINK = '#f49cf0';
+const INK = '#0f2419';
+const CREAM = '#f6efe1';
+const RING_FILLS = ['#14301f', '#183926', '#1d432e', '#244e38', '#2c5a42'];
 
-const RING_FILLS = ['#30333d', '#363944', '#3d404c', '#454857', '#4f5263'];
-const FONT = 19;
+const FONT = 22; // label size
+const NUM = 24; // value size
+const LINE = 28;
 
 export function angleFor(i: number, n: number): number {
   return -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -32,21 +37,30 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
-function textWidth(s: string, size = FONT): number {
+function textWidth(s: string, size: number): number {
   let w = 0;
-  for (const ch of s) w += /[0-9]/.test(ch) ? 0.6 : /[A-Z&]/.test(ch) ? 0.66 : /[ il.'\-/]/.test(ch) ? 0.3 : 0.58;
+  for (const ch of s) w += /[0-9]/.test(ch) ? 0.64 : /[A-Z&]/.test(ch) ? 0.7 : /[ il.'\-/]/.test(ch) ? 0.32 : 0.6;
   return w * size;
 }
 
-interface Piece {
-  text: string;
-  color: string;
-  badge?: boolean;
-  weight?: number;
+/** Split a label in max 2 lines of ~12 characters. */
+export function wrap(label: string): string[] {
+  if (label.length <= 11) return [label];
+  const words = label.split(' ');
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    if (cur && (cur + ' ' + w).length > 12) {
+      lines.push(cur);
+      cur = w;
+    } else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) lines.push(cur);
+  return lines.length > 2 ? [lines[0], lines.slice(1).join(' ')] : lines;
 }
 
-function formatValue(v: number, max: number): string {
-  return Number.isInteger(v) ? String(v) : max === MAX ? v.toFixed(1) : String(Math.round(v));
+function fmt(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
 
 export interface RadarOptions {
@@ -58,96 +72,92 @@ export interface RadarOptions {
   activeIndex?: number;
 }
 
-/** Returns an <svg> string. Works for any number of axes (8 = octagon). */
 export function radarSVG(opts: RadarOptions): string {
   const { labels, a, b, interactive, activeIndex } = opts;
   const max = opts.max ?? MAX;
   const n = labels.length;
+  const hasB = !!b && b.length === n;
   const out: string[] = [];
   out.push(
     `<svg class="radar" viewBox="0 0 ${VB_W} ${VB_H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(
-      labels.map((l, i) => `${l} ${formatValue(a[i], max)}`).join(', '),
+      labels.map((l, i) => `${l} ${fmt(a[i])}`).join(', '),
     )}">`,
   );
 
-  // background bands, outer -> inner (lighter towards the middle)
-  const levels = RING_FILLS.length;
-  for (let l = levels; l >= 1; l--) {
-    const vals = labels.map(() => (max * l) / levels);
-    out.push(`<polygon points="${poly(vals, max)}" fill="${RING_FILLS[levels - l]}" />`);
+  for (let l = RING_FILLS.length; l >= 1; l--) {
+    const vals = labels.map(() => (max * l) / RING_FILLS.length);
+    out.push(`<polygon points="${poly(vals, max)}" fill="${RING_FILLS[RING_FILLS.length - l]}" stroke="${INK}" stroke-opacity=".35" />`);
   }
-  // axis lines
   for (let i = 0; i < n; i++) {
     const [x, y] = point(i, n, max, max);
     const hl = interactive && activeIndex === i;
     out.push(
-      `<line x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${hl ? GREEN : '#ffffff'}" stroke-opacity="${hl ? 0.5 : 0.06}" stroke-width="${hl ? 2 : 1}" />`,
+      `<line x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${hl ? LIME : CREAM}" stroke-opacity="${hl ? 0.7 : 0.08}" stroke-width="${hl ? 3 : 1.5}" />`,
     );
   }
 
-  // series
   const series: [number[], string][] = [];
-  if (b && b.length === n) series.push([b, BLUE]);
-  series.push([a, GREEN]);
+  if (hasB) series.push([b!, PINK]);
+  series.push([a, LIME]);
   for (const [vals, color] of series) {
     out.push(
-      `<polygon points="${poly(vals, max)}" fill="${color}" fill-opacity="0.07" stroke="${color}" stroke-width="3" stroke-linejoin="round" />`,
+      `<polygon points="${poly(vals, max)}" fill="${color}" fill-opacity="0.12" stroke="${color}" stroke-width="4" stroke-linejoin="round" />`,
     );
   }
   if (interactive) {
     a.forEach((v, i) => {
       const [x, y] = point(i, n, v, max);
-      out.push(
-        `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${activeIndex === i ? 9 : 7}" fill="#1b1d24" stroke="${GREEN}" stroke-width="3" />`,
-      );
+      const on = activeIndex === i;
+      out.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 13 : 10}" fill="${on ? LIME : INK}" stroke="${LIME}" stroke-width="4" />`);
     });
   }
 
-  // labels with values
   for (let i = 0; i < n; i++) {
     const ang = angleFor(i, n);
     const cos = Math.cos(ang);
     const sin = Math.sin(ang);
-    const lr = R + 30;
-    const lx = CX + cos * lr;
-    const ly = CY + sin * lr;
-    const va = a[i];
-    const vb = b && b.length === n ? b[i] : null;
-
-    const nums: Piece[] = [];
-    if (vb === null) {
-      nums.push({ text: formatValue(va, max), color: GREEN, weight: 700 });
-    } else {
-      nums.push({ text: formatValue(va, max), color: GREEN, badge: va > vb });
-      nums.push({ text: formatValue(vb, max), color: BLUE, badge: vb > va });
-    }
-    const label: Piece = { text: labels[i], color: '#e9eaf0', weight: 500 };
+    const lx = CX + cos * (R + 24);
+    const ly = CY + sin * (R + 24);
     const side = cos > 0.3 ? 'right' : cos < -0.3 ? 'left' : 'center';
-    const pieces = side === 'right' ? [label, ...nums] : [...nums, label];
+    const anchor = side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle';
 
-    const GAP = 12;
-    const widths = pieces.map((p) => textWidth(p.text) + (p.badge ? 14 : 0));
-    const total = widths.reduce((s, w) => s + w, 0) + GAP * (pieces.length - 1);
-    let x = side === 'right' ? lx : side === 'left' ? lx - total : lx - total / 2;
-    let y = ly + FONT / 3;
-    if (side === 'center') y = sin < 0 ? ly - 2 : ly + FONT;
-    else y += sin * 8;
+    // numbers row
+    const va = a[i];
+    const vb = hasB ? b![i] : null;
+    const nums: { t: string; c: string; badge: boolean }[] =
+      vb === null
+        ? [{ t: fmt(va), c: LIME, badge: true }]
+        : [
+            { t: fmt(va), c: LIME, badge: va >= vb },
+            { t: fmt(vb), c: PINK, badge: vb > va },
+          ];
+    const lines = wrap(labels[i]);
+    const blockH = LINE * (lines.length + 1) + 4;
+    let top: number; // y of the top of the block
+    if (side === 'center') top = sin < 0 ? ly - blockH : ly + 4;
+    else top = ly - blockH / 2 + sin * 14;
 
-    pieces.forEach((p, k) => {
+    // numbers
+    const GAP = 8;
+    const widths = nums.map((p) => textWidth(p.t, NUM) + (p.badge ? 18 : 0));
+    const total = widths.reduce((s, w) => s + w, 0) + GAP * (nums.length - 1);
+    let x = anchor === 'start' ? lx : anchor === 'end' ? lx - total : lx - total / 2;
+    const ny = top + NUM;
+    nums.forEach((p, k) => {
       const w = widths[k];
       if (p.badge) {
-        out.push(
-          `<rect x="${x.toFixed(1)}" y="${(y - FONT - 6).toFixed(1)}" width="${w.toFixed(1)}" height="${FONT + 15}" rx="7" fill="${p.color}" />`,
-        );
-        out.push(
-          `<text x="${(x + w / 2).toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="${FONT}" font-weight="700" fill="#10131a">${esc(p.text)}</text>`,
-        );
+        out.push(`<rect x="${x.toFixed(1)}" y="${(ny - NUM + 1).toFixed(1)}" width="${w.toFixed(1)}" height="${NUM + 8}" rx="9" fill="${p.c}" />`);
+        out.push(`<text x="${(x + w / 2).toFixed(1)}" y="${(ny + 1).toFixed(1)}" text-anchor="middle" font-size="${NUM}" font-weight="800" fill="${INK}">${esc(p.t)}</text>`);
       } else {
-        out.push(
-          `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${FONT}" font-weight="${p.weight ?? 600}" fill="${p.color}">${esc(p.text)}</text>`,
-        );
+        out.push(`<text x="${x.toFixed(1)}" y="${(ny + 1).toFixed(1)}" font-size="${NUM}" font-weight="800" fill="${p.c}">${esc(p.t)}</text>`);
       }
       x += w + GAP;
+    });
+
+    // label lines
+    lines.forEach((line, k) => {
+      const y = top + NUM + 8 + LINE * (k + 1);
+      out.push(`<text x="${lx.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="${FONT}" font-weight="700" fill="${CREAM}">${esc(line)}</text>`);
     });
   }
 

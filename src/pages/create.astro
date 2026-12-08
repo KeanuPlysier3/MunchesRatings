@@ -2,131 +2,151 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Create player" active="create">
-  <ol class="steps" id="steps"></ol>
+<Layout title="Create player" active="create" hideNav>
+  <div class="progress">
+    <div class="progress-top">
+      <span id="step-count">Step 1 of 9</span>
+      <button type="button" class="link" id="reset">Start over</button>
+    </div>
+    <div class="progress-bar" id="bar"></div>
+  </div>
 
-  <section class="wizard" id="wizard">
-    <!-- step 0: player info -->
-    <div class="panel step-info" id="step-info">
-      <h1>New player</h1>
-      <p class="muted">Who are you rating? Next you'll fill in one octagon per category.</p>
-      <div class="form">
-        <label>Your name (creator)<input id="f-creator" maxlength="30" required placeholder="e.g. Keanu" /></label>
-        <label>Player name<input id="f-name" maxlength="40" required placeholder="e.g. Stephen Curry" /></label>
-        <label>Position
+  <!-- step 0: player info -->
+  <section class="step" id="step-info">
+    <h1 class="step-title">New player</h1>
+    <div class="info-grid">
+      <div class="photo-pick" id="photo-pick">
+        <input type="file" id="photo-input" accept="image/*" hidden />
+        <button type="button" class="photo-box" id="photo-box" aria-label="Add a photo"></button>
+        <div class="photo-actions" id="photo-actions" hidden>
+          <button type="button" class="btn btn-line btn-sm" id="photo-change">Change</button>
+          <button type="button" class="btn btn-line btn-sm" id="photo-remove">Remove</button>
+        </div>
+        <p class="error" id="photo-error" hidden></p>
+      </div>
+      <div class="fields">
+        <label class="field">Player name<input id="f-name" maxlength="40" placeholder="e.g. Stephen Curry" autocomplete="off" /></label>
+        <div class="field">
+          Position
           <div class="seg" id="f-position">
-            <button type="button" data-v="PG">PG</button><button type="button" data-v="SG">SG</button><button
-              type="button"
-              data-v="SF">SF</button
-            ><button type="button" data-v="PF">PF</button><button type="button" data-v="C">C</button>
+            <button type="button" data-v="PG">PG</button><button type="button" data-v="SG">SG</button><button type="button" data-v="SF">SF</button><button type="button" data-v="PF">PF</button><button type="button" data-v="C">C</button>
           </div>
-        </label>
+        </div>
         <div class="two">
-          <label>Jersey #<input id="f-number" maxlength="2" inputmode="numeric" placeholder="30" /></label>
-          <label>Team<input id="f-team" maxlength="30" placeholder="Optional" /></label>
+          <label class="field">Number<input id="f-number" maxlength="2" inputmode="numeric" placeholder="30" /></label>
+          <label class="field">Team<input id="f-team" maxlength="30" placeholder="Optional" /></label>
         </div>
+        <label class="field">Rated by (you)<input id="f-creator" maxlength="30" placeholder="Your name" autocomplete="nickname" /></label>
       </div>
-      <p class="error" id="info-error" hidden></p>
     </div>
-
-    <!-- steps 1..7: categories -->
-    <div class="panel step-cat" id="step-cat" hidden>
-      <div class="cat-head">
-        <div>
-          <p class="eyebrow" id="cat-count"></p>
-          <h1 id="cat-name"></h1>
-          <p class="muted" id="cat-desc"></p>
-        </div>
-        <div class="cat-score"><strong id="cat-score">50</strong><span>category</span></div>
-      </div>
-      <div class="cat-body">
-        <div class="chart-wrap" id="chart" title="Drag the points to set values"></div>
-        <div class="sliders" id="sliders"></div>
-      </div>
-      <p class="hint">Tip: drag the green points on the octagon, or use the sliders. Scale is 1–20.</p>
-    </div>
-
-    <!-- step 8: review -->
-    <div class="panel step-review" id="step-review" hidden>
-      <h1>Review</h1>
-      <div class="review">
-        <div id="review-card"></div>
-        <div>
-          <h2 class="label">Overview</h2>
-          <div class="chart-wrap" id="review-chart"></div>
-        </div>
-      </div>
-      <div class="submit-box" id="submit-box"></div>
-    </div>
-
-    <div class="wizard-nav">
-      <button class="btn btn-ghost" id="back" type="button">← Back</button>
-      <button class="btn btn-primary" id="next" type="button">Next →</button>
-    </div>
+    <p class="error" id="info-error" hidden></p>
   </section>
+
+  <!-- steps 1..7: one octagon per category -->
+  <section class="step" id="step-cat" hidden>
+    <header class="cat-head" id="cat-head">
+      <div>
+        <p class="cat-count" id="cat-count"></p>
+        <h1 id="cat-name"></h1>
+      </div>
+      <div class="cat-score"><b id="cat-score">50</b><span>score</span></div>
+    </header>
+    <div class="chart-card" id="chart"></div>
+    <p class="hint">Drag the dots or use the sliders. 1 = bad, 20 = elite.</p>
+    <div class="sliders" id="sliders"></div>
+  </section>
+
+  <!-- last step: review -->
+  <section class="step" id="step-review" hidden>
+    <h1 class="step-title">Looks good?</h1>
+    <div class="review">
+      <div id="review-card"></div>
+      <div class="chart-card" id="review-chart"></div>
+    </div>
+    <div class="note" id="submit-box"></div>
+  </section>
+
+  <div class="actionbar">
+    <button class="btn btn-line" id="back" type="button">Back</button>
+    <button class="btn btn-lime grow" id="next" type="button">Next</button>
+  </div>
 </Layout>
 
 <script>
   import { CATEGORIES, MAX, MIN } from '../lib/attributes.ts';
   import { createPlayer, hasToken } from '../lib/api.ts';
-  import { cardHTML, esc } from '../lib/card.ts';
+  import { cardHTML, esc, photoHTML } from '../lib/card.ts';
   import { getCreator, href, setCreator } from '../lib/config.ts';
   import { categoryAverage, categoryRating, clamp, emptyRatings, sanitize, type PlayerData } from '../lib/model.ts';
-  import { nearestAxis, radarSVG, valueOnAxis, VB_W, VB_H } from '../lib/radar.ts';
+  import { fileToPhoto } from '../lib/photo.ts';
+  import { nearestAxis, radarSVG, valueOnAxis, VB_H, VB_W } from '../lib/radar.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const DRAFT = 'po:draft';
-  const LAST = CATEGORIES.length + 1; // review step index
+  const LAST = CATEGORIES.length + 1;
+  const stepNames = ['Player', ...CATEGORIES.map((c) => c.name), 'Review'];
 
+  const fresh = (): PlayerData => ({ creator: getCreator(), name: '', position: 'PG', number: '', team: '', photo: '', ratings: emptyRatings() });
   let data: PlayerData = loadDraft();
   let step = 0;
   let active = -1;
 
   function loadDraft(): PlayerData {
     try {
-      const d = sanitize({ creator: getCreator() || 'x', name: 'x', ...JSON.parse(localStorage.getItem(DRAFT) || '{}') });
-      if (d) {
-        if (d.name === 'x') d.name = '';
-        if (d.creator === 'x') d.creator = '';
-        return d;
+      const raw = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+      if (raw) {
+        const d = sanitize({ ...raw, name: raw.name || '·', creator: raw.creator || '·' });
+        if (d) {
+          if (d.name === '·') d.name = '';
+          if (d.creator === '·') d.creator = getCreator();
+          return d;
+        }
       }
     } catch {}
-    return { creator: getCreator(), name: '', position: 'PG', number: '', team: '', ratings: emptyRatings() };
+    return fresh();
   }
   function saveDraft() {
     try {
       localStorage.setItem(DRAFT, JSON.stringify(data));
-    } catch {}
+    } catch {
+      // storage full (big photo) – keep going without saving the draft
+    }
   }
 
-  // ---------- step list ----------
-  const stepNames = ['Player', ...CATEGORIES.map((c) => c.name), 'Review'];
-  function renderSteps() {
-    $('steps').innerHTML = stepNames
-      .map(
-        (n, i) =>
-          `<li class="${i === step ? 'on' : i < step ? 'done' : ''}"><button type="button" data-i="${i}" ${i > step && !infoValid() ? 'disabled' : ''}><span>${i === 0 ? '★' : i === LAST ? '✓' : i}</span>${esc(n)}</button></li>`,
-      )
-      .join('');
+  // ---------- progress ----------
+  function renderProgress() {
+    $('step-count').textContent = `Step ${step + 1} of ${stepNames.length} · ${stepNames[step]}`;
+    $('bar').innerHTML = stepNames.map((_, i) => `<span class="${i < step ? 'done' : i === step ? 'on' : ''}"></span>`).join('');
   }
-  $('steps').addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest('button');
-    if (b && !b.disabled) go(Number(b.dataset.i));
+  $('reset').addEventListener('click', () => {
+    if (!confirm('Throw away this player and start over?')) return;
+    localStorage.removeItem(DRAFT);
+    data = fresh();
+    go(0);
   });
 
-  // ---------- info ----------
+  // ---------- step 0: info ----------
   const fCreator = $<HTMLInputElement>('f-creator');
   const fName = $<HTMLInputElement>('f-name');
   const fNumber = $<HTMLInputElement>('f-number');
   const fTeam = $<HTMLInputElement>('f-team');
   const fPos = $('f-position');
+  const photoInput = $<HTMLInputElement>('photo-input');
 
+  function renderPhoto() {
+    $('photo-box').innerHTML = data.photo
+      ? photoHTML(data.photo, data.name)
+      : `${photoHTML('', '')}<span class="photo-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Add photo</span>`;
+    $('photo-box').classList.toggle('has', !!data.photo);
+    $('photo-actions').hidden = !data.photo;
+  }
   function fillInfo() {
     fCreator.value = data.creator || getCreator();
     fName.value = data.name;
     fNumber.value = data.number;
     fTeam.value = data.team;
     fPos.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === data.position));
+    renderPhoto();
   }
   function readInfo() {
     data.creator = fCreator.value.trim();
@@ -135,22 +155,11 @@ import Layout from '../layouts/Layout.astro';
     data.team = fTeam.value.trim();
     saveDraft();
   }
-  function infoValid() {
-    return Boolean(data.creator.trim() && data.name.trim());
-  }
-  [fName, fNumber, fTeam].forEach((el) => el.addEventListener('input', () => (readInfo(), renderSteps())));
+  const infoValid = () => Boolean(data.creator.trim() && data.name.trim());
+  [fName, fNumber, fTeam].forEach((el) => el.addEventListener('input', readInfo));
   fCreator.addEventListener('input', () => {
     readInfo();
     setCreator(data.creator);
-    renderSteps();
-  });
-  window.addEventListener('creator-change', (e) => {
-    const v = (e as CustomEvent).detail as string;
-    if (document.activeElement !== fCreator) {
-      fCreator.value = v;
-      data.creator = v;
-      saveDraft();
-    }
   });
   fPos.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
@@ -159,11 +168,34 @@ import Layout from '../layouts/Layout.astro';
     saveDraft();
     fillInfo();
   });
+  const pick = () => photoInput.click();
+  $('photo-box').addEventListener('click', pick);
+  $('photo-change').addEventListener('click', pick);
+  $('photo-remove').addEventListener('click', () => {
+    data.photo = '';
+    saveDraft();
+    renderPhoto();
+  });
+  photoInput.addEventListener('change', async () => {
+    const file = photoInput.files?.[0];
+    photoInput.value = '';
+    if (!file) return;
+    const err = $('photo-error');
+    err.hidden = true;
+    $('photo-box').classList.add('loading');
+    try {
+      data.photo = await fileToPhoto(file);
+      saveDraft();
+      renderPhoto();
+    } catch (e) {
+      err.hidden = false;
+      err.textContent = (e as Error).message;
+    }
+    $('photo-box').classList.remove('loading');
+  });
 
-  // ---------- category ----------
-  function cat() {
-    return CATEGORIES[step - 1];
-  }
+  // ---------- steps 1..7: categories ----------
+  const cat = () => CATEGORIES[step - 1];
   function drawChart() {
     const c = cat();
     $('chart').innerHTML = radarSVG({ labels: c.attributes, a: data.ratings[c.key], interactive: true, activeIndex: active });
@@ -171,19 +203,25 @@ import Layout from '../layouts/Layout.astro';
   }
   function renderCategory() {
     const c = cat();
-    $('cat-count').textContent = `Category ${step} of ${CATEGORIES.length}`;
+    $('cat-head').dataset.color = c.color;
+    $('cat-count').textContent = `Octagon ${step}/${CATEGORIES.length}`;
     $('cat-name').textContent = c.name;
-    $('cat-desc').textContent = c.description;
     $('sliders').innerHTML = c.attributes
       .map(
         (a, i) => `<label class="slider" data-i="${i}">
           <span class="s-name">${esc(a)}</span>
-          <input type="range" min="${MIN}" max="${MAX}" step="1" value="${data.ratings[c.key][i]}" data-i="${i}" aria-label="${esc(a)}" />
           <output>${data.ratings[c.key][i]}</output>
+          <input type="range" min="${MIN}" max="${MAX}" step="1" value="${data.ratings[c.key][i]}" data-i="${i}" aria-label="${esc(a)}" />
         </label>`,
       )
       .join('');
+    paintSliders();
     drawChart();
+  }
+  function paintSliders() {
+    $('sliders').querySelectorAll<HTMLInputElement>('input[type=range]').forEach((r) => {
+      r.style.setProperty('--p', `${((Number(r.value) - MIN) / (MAX - MIN)) * 100}%`);
+    });
   }
   function setValue(i: number, v: number) {
     const c = cat();
@@ -191,21 +229,17 @@ import Layout from '../layouts/Layout.astro';
     const row = $('sliders').querySelector(`label[data-i="${i}"]`)!;
     (row.querySelector('input') as HTMLInputElement).value = String(data.ratings[c.key][i]);
     row.querySelector('output')!.textContent = String(data.ratings[c.key][i]);
+    paintSliders();
     saveDraft();
     drawChart();
   }
   $('sliders').addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
-    if (t.type === 'range') setValue(Number(t.dataset.i), Number(t.value));
+    if (t.type !== 'range') return;
+    active = Number(t.dataset.i);
+    setValue(active, Number(t.value));
   });
-  $('sliders').addEventListener('focusin', (e) => {
-    const t = e.target as HTMLInputElement;
-    if (t.dataset.i) {
-      active = Number(t.dataset.i);
-      drawChart();
-    }
-  });
-  $('sliders').addEventListener('focusout', () => {
+  $('sliders').addEventListener('change', () => {
     active = -1;
     drawChart();
   });
@@ -224,6 +258,7 @@ import Layout from '../layouts/Layout.astro';
     setValue(active, valueOnAxis(x, y, active, n));
   }
   chart.addEventListener('pointerdown', (e) => {
+    if (step < 1 || step > CATEGORIES.length) return;
     dragging = true;
     active = -1;
     chart.setPointerCapture(e.pointerId);
@@ -232,9 +267,10 @@ import Layout from '../layouts/Layout.astro';
   });
   chart.addEventListener('pointermove', (e) => dragging && pointer(e));
   const stop = () => {
+    if (!dragging) return;
     dragging = false;
     active = -1;
-    if (step >= 1 && step <= CATEGORIES.length) drawChart();
+    drawChart();
   };
   chart.addEventListener('pointerup', stop);
   chart.addEventListener('pointercancel', stop);
@@ -247,8 +283,8 @@ import Layout from '../layouts/Layout.astro';
       a: CATEGORIES.map((c) => Math.round(categoryAverage(data.ratings, c.key) * 10) / 10),
     });
     $('submit-box').innerHTML = hasToken()
-      ? `<p class="muted">Saving creates a public entry for <b>${esc(data.name)}</b> under your name <b>${esc(data.creator)}</b>.</p>`
-      : `<p class="muted">Saving opens GitHub with your player filled in. Press <b>Create</b> there (a free GitHub account is needed). Once the site owner adds a token, players save directly.</p>`;
+      ? `Saving puts <b>${esc(data.name)}</b> online, rated by <b>${esc(data.creator)}</b>.`
+      : `Saving opens GitHub with your player filled in. Press <b>Create</b> there (you need a free GitHub account).${data.photo ? ' Your photo can\'t be sent along that way: drag it into the GitHub form.' : ''}`;
   }
 
   async function submit() {
@@ -263,11 +299,10 @@ import Layout from '../layouts/Layout.astro';
         return;
       }
       window.open(res.url, '_blank', 'noopener');
-      $('submit-box').innerHTML = `<p class="ok">GitHub opened in a new tab. Press <b>Create</b> there, then <a href="${href(`?by=${encodeURIComponent(data.creator)}`)}">see your players →</a></p>
-        <p class="muted">Tab didn't open? <a href="${esc(res.url)}" target="_blank" rel="noopener">Open GitHub</a></p>`;
-      btn.textContent = 'Open again';
+      $('submit-box').innerHTML = `GitHub opened in a new tab. Press <b>Create</b> there, then <a href="${href(`?by=${encodeURIComponent(data.creator)}`)}">see your players</a>.<br/><a href="${esc(res.url)}" target="_blank" rel="noopener">Tab didn't open? Tap here.</a>`;
+      btn.textContent = 'Open GitHub again';
     } catch (err) {
-      $('submit-box').innerHTML = `<p class="error">${esc((err as Error).message)}</p>`;
+      $('submit-box').innerHTML = `<span class="error">${esc((err as Error).message)}</span>`;
       btn.textContent = 'Try again';
     }
     btn.disabled = false;
@@ -275,13 +310,13 @@ import Layout from '../layouts/Layout.astro';
 
   // ---------- navigation ----------
   function go(i: number) {
-    readIfInfo();
+    if (step === 0) readInfo();
+    const err = $('info-error');
     if (i > 0 && !infoValid()) {
-      const err = $('info-error');
       err.hidden = false;
-      err.textContent = 'Fill in your name and the player name first.';
+      err.textContent = !data.name ? 'Give your player a name first.' : 'Fill in your own name too.';
       i = 0;
-    } else $('info-error').hidden = true;
+    } else err.hidden = true;
     step = Math.max(0, Math.min(LAST, i));
     active = -1;
     $('step-info').hidden = step !== 0;
@@ -290,20 +325,13 @@ import Layout from '../layouts/Layout.astro';
     if (step === 0) fillInfo();
     else if (step === LAST) renderReview();
     else renderCategory();
-    $<HTMLButtonElement>('back').style.visibility = step === 0 ? 'hidden' : 'visible';
-    $('next').textContent =
-      step === LAST ? (hasToken() ? 'Save player' : 'Save via GitHub') : step === CATEGORIES.length ? 'Review →' : `Next: ${stepNames[step + 1]} →`;
-    renderSteps();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    $<HTMLButtonElement>('back').textContent = step === 0 ? 'Cancel' : 'Back';
+    $('next').textContent = step === LAST ? (hasToken() ? 'Save player' : 'Save via GitHub') : step === CATEGORIES.length ? 'Review' : `Next: ${stepNames[step + 1]}`;
+    renderProgress();
+    window.scrollTo({ top: 0 });
   }
-  function readIfInfo() {
-    if (step === 0) readInfo();
-  }
-  $('back').addEventListener('click', () => go(step - 1));
+  $('back').addEventListener('click', () => (step === 0 ? (location.href = href('')) : go(step - 1)));
   $('next').addEventListener('click', () => (step === LAST ? submit() : go(step + 1)));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && step === 0 && (e.target as HTMLElement).tagName === 'INPUT') go(1);
-  });
 
   go(0);
 </script>

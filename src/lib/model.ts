@@ -10,6 +10,7 @@ export interface PlayerData {
   position: string;
   number: string;
   team: string;
+  photo: string; // data:image/jpeg;base64,… or a GitHub attachment url, '' = placeholder
   ratings: Ratings;
 }
 
@@ -76,6 +77,23 @@ function cleanText(v: unknown, max: number): string {
 }
 
 /** Validate anything that came from the outside world. Returns null if unusable. */
+const DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const ATTACHMENT = /^https:\/\/(github\.com\/user-attachments\/assets\/[\w-]+|user-images\.githubusercontent\.com\/[\w./-]+)$/;
+export const MAX_PHOTO = 48000;
+
+export function cleanPhoto(v: unknown): string {
+  const s = String(v ?? '').trim();
+  if (s.length <= MAX_PHOTO && DATA_URL.test(s)) return s;
+  if (ATTACHMENT.test(s)) return s;
+  return '';
+}
+
+/** Photo dropped into the GitHub issue form by hand (no-token mode). */
+function photoFromBody(body: string): string {
+  const m = body.match(/https:\/\/(?:github\.com\/user-attachments\/assets\/[\w-]+|user-images\.githubusercontent\.com\/[\w./-]+)/);
+  return m ? cleanPhoto(m[0]) : '';
+}
+
 export function sanitize(raw: any): PlayerData | null {
   if (!raw || typeof raw !== 'object') return null;
   const name = cleanText(raw.name, 40);
@@ -94,12 +112,14 @@ export function sanitize(raw: any): PlayerData | null {
     position,
     number: cleanText(raw.number, 3).replace(/[^0-9]/g, ''),
     team: cleanText(raw.team, 30),
+    photo: cleanPhoto(raw.photo),
     ratings,
   };
 }
 
-export function buildIssue(data: PlayerData): { title: string; body: string } {
-  const json = JSON.stringify({ v: 1, ...data });
+export function buildIssue(data: PlayerData, opts: { withPhoto?: boolean } = {}): { title: string; body: string } {
+  const withPhoto = opts.withPhoto ?? true;
+  const json = JSON.stringify({ v: 1, ...data, photo: withPhoto ? data.photo : '' });
   const lines = [
     MARKER,
     `**${data.name}** (${data.position}) rated by **${data.creator}** — OVR ${overall(data.ratings)}`,
@@ -110,6 +130,7 @@ export function buildIssue(data: PlayerData): { title: string; body: string } {
     json,
     '```',
   ];
+  if (!withPhoto) lines.push('', '📷 Optional: drag a photo of the player into this box.');
   return { title: `🏀 ${data.name} — by ${data.creator}`, body: lines.join('\n') };
 }
 
@@ -121,6 +142,7 @@ export function parseIssue(issue: any): Player | null {
   try {
     const data = sanitize(JSON.parse(m[1]));
     if (!data) return null;
+    if (!data.photo) data.photo = photoFromBody(issue.body.slice(m.index! + m[0].length));
     return { ...data, id: issue.number, url: issue.html_url, createdAt: issue.created_at };
   } catch {
     return null;

@@ -4,56 +4,54 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout active="players">
   <section class="hero">
-    <div>
-      <h1>Rate your hoopers.</h1>
-      <p>
-        Build a player one octagon at a time: shooting, inside scoring, playmaking, defense, rebounding, athleticism and
-        mental. Filter by creator to see who rated who.
-      </p>
+    <div class="hero-text">
+      <h1>Rate your<br /><mark>hoopers</mark></h1>
+      <p>Fill in 7 octagons, get a player card. See who your friends rated and how.</p>
+      <a class="btn btn-lime" id="hero-create" href="create/">Create a player</a>
     </div>
-    <a class="btn btn-primary" id="hero-create" href="create/">+ Create player</a>
+    <svg class="sticker" viewBox="0 0 120 120" aria-hidden="true">
+      <defs><path id="circ" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0"></path></defs>
+      <circle cx="60" cy="60" r="58" fill="#f49cf0"></circle>
+      <text font-size="13.5" font-weight="800" letter-spacing="2.2" fill="#0f2419"><textPath href="#circ">7 OCTAGONS • 56 STATS • 1 CARD •</textPath></text>
+      <polygon points="49,34 71,34 86,49 86,71 71,86 49,86 34,71 34,49" fill="#c6f432" stroke="#0f2419" stroke-width="4"></polygon>
+    </svg>
   </section>
+  <div class="scallop"></div>
 
-  <section class="toolbar">
-    <div class="search">
-      <input id="search" type="search" placeholder="Search players or teams…" />
-    </div>
-    <button class="btn btn-ghost" id="mine" type="button">Only mine</button>
-    <button class="btn btn-ghost" id="refresh" type="button" title="Reload from GitHub">↻</button>
+  <section class="filters">
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input id="search" type="search" placeholder="Search a player or team" />
+    </label>
+    <div class="chips" id="creators" aria-label="Filter by creator"></div>
   </section>
 
   <section>
-    <h2 class="label">Creators</h2>
-    <div class="chips" id="creators"><span class="muted">Loading…</span></div>
-  </section>
-
-  <section>
-    <div class="row-between">
-      <h2 class="label" id="result-title">All players</h2>
+    <div class="list-head">
+      <h2 id="result-title">All players</h2>
       <select id="sort" aria-label="Sort players">
         <option value="new">Newest</option>
-        <option value="ovr">Highest OVR</option>
-        <option value="name">Name A–Z</option>
+        <option value="ovr">Best OVR</option>
+        <option value="name">A–Z</option>
       </select>
     </div>
     <div class="grid" id="grid"></div>
-    <p class="empty" id="empty" hidden></p>
+    <div class="empty" id="empty" hidden></div>
   </section>
 </Layout>
 
 <script>
   import { fetchPlayers } from '../lib/api.ts';
   import { cardHTML, esc } from '../lib/card.ts';
-  import { getCreator, href } from '../lib/config.ts';
+  import { askName, getCreator, href } from '../lib/config.ts';
   import { overall, sameName, type Player } from '../lib/model.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const grid = $('grid');
-  const creatorsEl = $('creators');
+  const chips = $('creators');
   const empty = $('empty');
   const search = $<HTMLInputElement>('search');
   const sort = $<HTMLSelectElement>('sort');
-  const title = $('result-title');
   $<HTMLAnchorElement>('hero-create').href = href('create/');
 
   const params = new URLSearchParams(location.search);
@@ -63,13 +61,14 @@ import Layout from '../layouts/Layout.astro';
   function setFilter(name: string) {
     filter = name;
     const u = new URL(location.href);
+    u.searchParams.delete('mine');
     if (name) u.searchParams.set('by', name);
     else u.searchParams.delete('by');
     history.replaceState(null, '', u);
     render();
   }
 
-  function renderCreators() {
+  function renderChips() {
     const counts = new Map<string, { name: string; n: number }>();
     for (const p of players) {
       const k = p.creator.toLowerCase();
@@ -77,64 +76,64 @@ import Layout from '../layouts/Layout.astro';
       e.n++;
       counts.set(k, e);
     }
-    const list = [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-    if (!list.length) {
-      creatorsEl.innerHTML = '<span class="muted">Nobody has created a player yet.</span>';
-      return;
-    }
+    if (filter && !counts.has(filter.toLowerCase())) counts.set(filter.toLowerCase(), { name: filter, n: 0 });
+    const me = getCreator();
+    const list = [...counts.values()].sort(
+      (a, b) => Number(sameName(b.name, me)) - Number(sameName(a.name, me)) || b.n - a.n || a.name.localeCompare(b.name),
+    );
     const chip = (name: string, n: number, on: boolean) =>
-      `<button type="button" class="chip${on ? ' on' : ''}" data-name="${esc(name)}">${esc(name || 'Everyone')}<span>${n}</span></button>`;
-    creatorsEl.innerHTML =
-      chip('', players.length, !filter) + list.map((c) => chip(c.name, c.n, !!filter && sameName(filter, c.name))).join('');
+      `<button type="button" class="chip${on ? ' on' : ''}" data-name="${esc(name)}">${name ? esc(name) + (sameName(name, me) ? ' (you)' : '') : 'Everyone'}<span>${n}</span></button>`;
+    chips.innerHTML = chip('', players.length, !filter) + list.map((c) => chip(c.name, c.n, !!filter && sameName(filter, c.name))).join('');
+    document.getElementById('tab-mine')?.classList.toggle('on', !!me && !!filter && sameName(filter, me));
+    document.querySelector('.tabbar a[href$="/"]:not(.plus)')?.classList.toggle('on', !(me && filter && sameName(filter, me)));
   }
 
   function render() {
-    renderCreators();
+    renderChips();
     const q = search.value.trim().toLowerCase();
     let list = players.filter((p) => !filter || sameName(p.creator, filter));
     if (q) list = list.filter((p) => `${p.name} ${p.team} ${p.position}`.toLowerCase().includes(q));
     if (sort.value === 'ovr') list = [...list].sort((a, b) => overall(b.ratings) - overall(a.ratings));
     if (sort.value === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
-    title.textContent = filter ? `Players rated by ${filter} (${list.length})` : `All players (${list.length})`;
+    const me = getCreator();
+    $('result-title').textContent = !filter ? 'All players' : sameName(filter, me) ? 'Your players' : `Rated by ${filter}`;
     grid.innerHTML = list.map((p) => cardHTML(p, { href: href(`player/?id=${p.id}`) })).join('');
     empty.hidden = list.length > 0;
     if (!list.length) {
-      empty.innerHTML = filter
-        ? `No players by <b>${esc(filter)}</b> yet. <a href="${href('create/')}">Create one →</a>`
-        : `No players found. <a href="${href('create/')}">Create the first one →</a>`;
+      empty.innerHTML = `<b>${q ? 'Nobody found.' : filter ? 'No players here yet.' : 'No players yet.'}</b><a class="btn btn-lime" href="${href('create/')}">Create a player</a>`;
     }
   }
 
-  creatorsEl.addEventListener('click', (e) => {
+  chips.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button.chip') as HTMLButtonElement | null;
     if (b) setFilter(b.dataset.name || '');
   });
   search.addEventListener('input', render);
   sort.addEventListener('change', render);
-  $('mine').addEventListener('click', () => {
-    const me = getCreator();
-    if (!me) {
-      const input = document.getElementById('you-input') as HTMLInputElement;
-      input.focus();
-      input.classList.add('pulse');
-      setTimeout(() => input.classList.remove('pulse'), 1200);
-      return;
-    }
-    setFilter(me);
-  });
 
-  async function load(force = false) {
+  // "Mine" tab
+  async function showMine() {
+    const me = await askName();
+    if (me) setFilter(me);
+  }
+  document.getElementById('tab-mine')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    showMine();
+  });
+  window.addEventListener('creator-change', () => players.length && render());
+
+  async function load() {
     grid.innerHTML = '<div class="skeleton"></div>'.repeat(4);
     try {
-      players = await fetchPlayers(force);
+      players = await fetchPlayers();
       render();
     } catch (err) {
       grid.innerHTML = '';
-      creatorsEl.innerHTML = '';
       empty.hidden = false;
-      empty.innerHTML = `<span class="error">${esc((err as Error).message)}</span>`;
+      empty.innerHTML = `<b class="error">${esc((err as Error).message)}</b><button class="btn btn-line" type="button" onclick="location.reload()">Try again</button>`;
     }
   }
-  $('refresh').addEventListener('click', () => load(true));
-  load();
+  load().then(() => {
+    if (params.get('mine')) showMine();
+  });
 </script>

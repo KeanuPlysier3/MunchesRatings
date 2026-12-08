@@ -2,9 +2,10 @@
 import '../styles/global.css';
 interface Props {
   title?: string;
-  active?: 'players' | 'create';
+  active?: 'players' | 'create' | 'mine';
+  hideNav?: boolean;
 }
-const { title = 'Player Octagons', active } = Astro.props;
+const { title = 'Munches Ratings', active, hideNav = false } = Astro.props;
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
 ---
 
@@ -12,48 +13,79 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f2419" />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Montserrat:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <title>{title === 'Player Octagons' ? title : `${title} · Player Octagons`}</title>
+    <title>{title === 'Munches Ratings' ? title : `${title} · Munches Ratings`}</title>
   </head>
-  <body>
-    <header class="nav">
-      <a class="brand" href={base}>
-        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-          <polygon points="11,2 21,2 30,11 30,21 21,30 11,30 2,21 2,11" fill="none" stroke="#22e3a0" stroke-width="3"></polygon>
-          <polygon points="16,7 24,13 22,23 11,24 8,13" fill="#22e3a0" fill-opacity=".35" stroke="#4fc3f7" stroke-width="2"></polygon>
-        </svg>
-        <span>Player<b>Octagons</b></span>
+  <body class={hideNav ? 'no-nav' : ''}>
+    <header class="top">
+      <a class="logo" href={base}>
+        <span class="logo-mark">M</span>
+        <span>Munches<br />Ratings</span>
       </a>
-      <nav class="nav-links">
-        <a href={base} class={active === 'players' ? 'on' : ''}>Players</a>
-        <a href={`${base}create/`} class={active === 'create' ? 'on' : ''}>+ Create player</a>
-      </nav>
-      <label class="you">
-        <span>Your name</span>
-        <input id="you-input" type="text" maxlength="30" placeholder="Type your name" autocomplete="nickname" />
-      </label>
+      <button class="me-btn" id="me-btn" type="button">
+        <span class="me-dot"></span><span id="me-name">Set your name</span>
+      </button>
     </header>
+
     <main>
       <slot />
     </main>
-    <footer class="foot">Every player is stored as a GitHub issue · built with Astro</footer>
+
+    {
+      !hideNav && (
+        <nav class="tabbar" aria-label="Main">
+          <a href={base} class={active === 'players' ? 'on' : ''}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="3" width="7.5" height="9" rx="2" />
+              <rect x="13.5" y="3" width="7.5" height="9" rx="2" />
+              <rect x="3" y="14.5" width="18" height="6.5" rx="2" />
+            </svg>
+            <span>Players</span>
+          </a>
+          <a href={`${base}create/`} class={`plus ${active === 'create' ? 'on' : ''}`} aria-label="Create player">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 4v16M4 12h16" />
+            </svg>
+          </a>
+          <a href={`${base}?mine=1`} id="tab-mine" class={active === 'mine' ? 'on' : ''}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4.5" />
+              <path d="M3.5 21c.8-4.6 4.2-7 8.5-7s7.7 2.4 8.5 7" />
+            </svg>
+            <span>Mine</span>
+          </a>
+        </nav>
+      )
+    }
+
+    <dialog class="sheet" id="name-sheet">
+      <form method="dialog" id="name-form">
+        <div class="sheet-grip"></div>
+        <h2>What's your name?</h2>
+        <p>Every player you rate is saved under this name, so friends can find your ratings.</p>
+        <input id="name-input" maxlength="30" placeholder="e.g. Keanu" autocomplete="nickname" required />
+        <div class="sheet-actions">
+          <button class="btn btn-line" value="cancel" formnovalidate type="submit">Later</button>
+          <button class="btn btn-lime" value="ok" type="submit">Save name</button>
+        </div>
+      </form>
+    </dialog>
 
     <script>
-      import { getCreator, setCreator } from '../lib/config.ts';
-      const input = document.getElementById('you-input') as HTMLInputElement;
-      input.value = getCreator();
-      input.addEventListener('input', () => setCreator(input.value));
-      window.addEventListener('creator-change', (e) => {
-        const v = (e as CustomEvent).detail as string;
-        if (document.activeElement !== input) input.value = v;
-      });
+      import { askName, getCreator } from '../lib/config.ts';
+      const label = document.getElementById('me-name')!;
+      const show = (n: string) => (label.textContent = n || 'Set your name');
+      show(getCreator());
+      window.addEventListener('creator-change', (e) => show((e as CustomEvent).detail));
+      document.getElementById('me-btn')!.addEventListener('click', () => askName(true));
     </script>
   </body>
 </html>

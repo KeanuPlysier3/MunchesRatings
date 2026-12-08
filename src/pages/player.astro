@@ -3,95 +3,128 @@ import Layout from '../layouts/Layout.astro';
 ---
 
 <Layout title="Player">
-  <p><a class="back" id="back" href="./">← All players</a></p>
+  <a class="back" id="back" href="./">← All players</a>
   <div id="root"><div class="skeleton tall"></div></div>
 </Layout>
 
 <script>
-  import { CATEGORIES } from '../lib/attributes.ts';
+  import { CATEGORIES, MAX } from '../lib/attributes.ts';
   import { fetchPlayers } from '../lib/api.ts';
   import { cardHTML, esc } from '../lib/card.ts';
   import { href } from '../lib/config.ts';
-  import { categoryAverage, overall, type Player } from '../lib/model.ts';
-  import { BLUE, GREEN, radarSVG } from '../lib/radar.ts';
+  import { categoryAverage, categoryRating, overall, type Player } from '../lib/model.ts';
+  import { radarSVG } from '../lib/radar.ts';
 
   const root = document.getElementById('root')!;
   const params = new URLSearchParams(location.search);
   const id = Number(params.get('id'));
   (document.getElementById('back') as HTMLAnchorElement).href = href('');
 
-  const overviewValues = (p: Player) => CATEGORIES.map((c) => Math.round(categoryAverage(p.ratings, c.key) * 10) / 10);
+  let player: Player;
+  let all: Player[] = [];
+  let other: Player | null = null;
+  let tab = 'overview';
 
-  function render(p: Player, all: Player[], other: Player | null) {
-    document.title = `${p.name} · Player Octagons`;
-    const date = new Date(p.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-    const options = all
-      .filter((x) => x.id !== p.id)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((x) => `<option value="${x.id}" ${other && other.id === x.id ? 'selected' : ''}>${esc(x.name)} (${overall(x.ratings)}) · by ${esc(x.creator)}</option>`)
+  const overviewVals = (p: Player) => CATEGORIES.map((c) => Math.round(categoryAverage(p.ratings, c.key) * 10) / 10);
+
+  function chartBlock(): string {
+    const isOverview = tab === 'overview';
+    const c = CATEGORIES.find((x) => x.key === tab);
+    const labels = isOverview ? CATEGORIES.map((x) => x.name) : c!.attributes;
+    const a = isOverview ? overviewVals(player) : player.ratings[c!.key];
+    const b = other ? (isOverview ? overviewVals(other) : other.ratings[c!.key]) : null;
+    const rows = labels
+      .map((l, i) => {
+        const pct = (a[i] / MAX) * 100;
+        const pctB = b ? (b[i] / MAX) * 100 : 0;
+        return `<li><span class="sl-name">${esc(l)}</span>
+          <span class="sl-bars"><i style="width:${pct}%"></i>${b ? `<i class="b" style="width:${pctB}%"></i>` : ''}</span>
+          <b>${Number.isInteger(a[i]) ? a[i] : a[i].toFixed(1)}</b>${b ? `<b class="b">${Number.isInteger(b[i]) ? b[i] : b[i].toFixed(1)}</b>` : ''}</li>`;
+      })
       .join('');
-    const legend = other
-      ? `<div class="legend"><span style="--c:${GREEN}">${esc(p.name)} · ${overall(p.ratings)}</span><span style="--c:${BLUE}">${esc(other.name)} · ${overall(other.ratings)}</span></div>`
-      : '';
+    const score = isOverview ? overall(player.ratings) : categoryRating(player.ratings, c!.key);
+    return `<div class="chart-card">
+        <div class="chart-head"><h2>${isOverview ? 'Overview' : esc(c!.name)}</h2><span class="score-pill">${score}</span></div>
+        ${radarSVG({ labels, a, b })}
+      </div>
+      <ul class="statlist${b ? ' two' : ''}">${rows}</ul>`;
+  }
+
+  function render() {
+    document.title = `${player.name} · Munches Ratings`;
+    const date = new Date(player.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const options = all
+      .filter((x) => x.id !== player.id)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((x) => `<option value="${x.id}" ${other?.id === x.id ? 'selected' : ''}>${esc(x.name)} · ${overall(x.ratings)} (by ${esc(x.creator)})</option>`)
+      .join('');
+    const tabs = [{ key: 'overview', name: 'Overview', color: 'ink' }, ...CATEGORIES]
+      .map((t) => `<button type="button" class="tab${tab === t.key ? ' on' : ''}" data-tab="${t.key}" data-color="${t.color}">${esc(t.name)}</button>`)
+      .join('');
 
     root.innerHTML = `
-      ${params.get('new') ? '<p class="ok banner">Player saved! 🎉</p>' : ''}
+      ${params.get('new') ? '<p class="toast">Player saved!</p>' : ''}
       <section class="player-top">
-        <div>${cardHTML(p, { large: true })}</div>
-        <div class="player-meta">
-          <p class="eyebrow">Rated by <a href="${href(`?by=${encodeURIComponent(p.creator)}`)}">${esc(p.creator)}</a> · ${date}</p>
-          <h1>${esc(p.name)}</h1>
-          <div class="compare">
-            <label for="cmp">Compare with</label>
+        <div class="player-card">${cardHTML(player, { large: true })}</div>
+        <div class="player-info">
+          <p class="byline">Rated by <a href="${href(`?by=${encodeURIComponent(player.creator)}`)}">${esc(player.creator)}</a> · ${date}</p>
+          <label class="compare">
+            <span>Compare with</span>
             <select id="cmp"><option value="">Nobody</option>${options}</select>
-          </div>
-          ${legend}
-          <div class="chart-wrap">${radarSVG({ labels: CATEGORIES.map((c) => c.name), a: overviewValues(p), b: other ? overviewValues(other) : null })}</div>
+          </label>
+          ${
+            other
+              ? `<div class="legend"><span class="l-a">${esc(player.name)}</span><span class="l-b">${esc(other.name)}</span></div>`
+              : ''
+          }
         </div>
       </section>
-      <h2 class="label">Octagons</h2>
-      <section class="octagons">
-        ${CATEGORIES.map(
-          (c) => `<article class="panel oct">
-            <h3>${esc(c.name)}</h3>
-            <div class="chart-wrap">${radarSVG({ labels: c.attributes, a: p.ratings[c.key], b: other ? other.ratings[c.key] : null })}</div>
-          </article>`,
-        ).join('')}
-      </section>
-      <p class="muted small">Stored as <a href="${esc(p.url)}" target="_blank" rel="noopener">GitHub issue #${p.id}</a>.</p>`;
+      <nav class="tabs" id="tabs">${tabs}</nav>
+      <section id="chart-area">${chartBlock()}</section>
+      <p class="source">Saved as <a href="${esc(player.url)}" target="_blank" rel="noopener">GitHub issue #${player.id}</a></p>`;
 
     document.getElementById('cmp')!.addEventListener('change', (e) => {
       const v = Number((e.target as HTMLSelectElement).value);
+      other = all.find((x) => x.id === v) || null;
       const u = new URL(location.href);
-      if (v) u.searchParams.set('vs', String(v));
+      if (other) u.searchParams.set('vs', String(v));
       else u.searchParams.delete('vs');
       u.searchParams.delete('new');
-      history.replaceState(null, '', u);
       params.delete('new');
-      render(p, all, all.find((x) => x.id === v) || null);
+      history.replaceState(null, '', u);
+      render();
+    });
+    document.getElementById('tabs')!.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button.tab') as HTMLButtonElement | null;
+      if (!b) return;
+      tab = b.dataset.tab!;
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t === b));
+      b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      document.getElementById('chart-area')!.innerHTML = chartBlock();
     });
   }
 
   async function load() {
     if (!id) {
-      root.innerHTML = '<p class="empty">No player selected.</p>';
+      root.innerHTML = '<div class="empty"><b>No player selected.</b></div>';
       return;
     }
     try {
-      let all = await fetchPlayers();
+      all = await fetchPlayers();
       let p = all.find((x) => x.id === id);
       if (!p) {
-        all = await fetchPlayers(true); // just created? bypass the cache
+        all = await fetchPlayers(true); // just created? skip the cache
         p = all.find((x) => x.id === id);
       }
       if (!p) {
-        root.innerHTML = '<p class="empty">This player does not exist (anymore).</p>';
+        root.innerHTML = '<div class="empty"><b>This player does not exist (anymore).</b></div>';
         return;
       }
-      const vs = Number(params.get('vs'));
-      render(p, all, all.find((x) => x.id === vs) || null);
+      player = p;
+      other = all.find((x) => x.id === Number(params.get('vs'))) || null;
+      render();
     } catch (err) {
-      root.innerHTML = `<p class="empty error">${esc((err as Error).message)}</p>`;
+      root.innerHTML = `<div class="empty"><b class="error">${esc((err as Error).message)}</b></div>`;
     }
   }
   load();

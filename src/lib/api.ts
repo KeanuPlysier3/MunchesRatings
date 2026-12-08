@@ -70,11 +70,13 @@ export type CreateResult = { mode: 'api'; id: number } | { mode: 'url'; url: str
  * Without one: returns a pre-filled "new issue" link (the visitor submits it with their own GitHub account).
  */
 export async function createPlayer(data: PlayerData): Promise<CreateResult> {
-  const { title, body } = buildIssue(data);
   if (!TOKEN) {
+    // a link can't hold a photo, so the visitor drops it into GitHub's form instead
+    const { title, body } = buildIssue(data, { withPhoto: false });
     const url = `https://github.com/${OWNER}/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
     return { mode: 'url', url };
   }
+  const { title, body } = buildIssue(data);
   const res = await fetch(`${API}/issues`, {
     method: 'POST',
     headers: headers(true),
