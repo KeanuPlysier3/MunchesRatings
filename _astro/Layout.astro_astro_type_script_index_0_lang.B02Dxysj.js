@@ -1,0 +1,1 @@
+import{g as n,a}from"./config.BrHab7_3.js";const o=document.getElementById("me-name"),t=e=>o.textContent=e||"Set your name";t(n());window.addEventListener("creator-change",e=>t(e.detail));document.getElementById("me-btn").addEventListener("click",()=>a(!0));
