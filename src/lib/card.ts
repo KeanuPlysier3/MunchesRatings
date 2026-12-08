@@ -23,6 +23,12 @@ export function photoHTML(photo: string, name: string): string {
     : `<span class="ph">${esc(initials(name))}</span>`;
 }
 
+/** Long words get a smaller font so names never break in the middle of a word. */
+function nameSize(name: string): string {
+  const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
+  return longest > 11 ? ' xlong' : longest > 8 ? ' long' : '';
+}
+
 export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean } = {}): string {
   const ovr = overall(p.ratings);
   const t = tier(ovr);
@@ -34,7 +40,7 @@ export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean }
     ${photoHTML(p.photo, p.name)}
     <span class="pcard-dot"></span>
     <div class="pcard-rating"><b>${ovr}</b><span>${esc(p.position)}</span></div>
-    <div class="pcard-name">${esc(p.name)}</div>
+    <div class="pcard-name${nameSize(p.name)}">${esc(p.name)}</div>
   </div>
   <div class="pcard-meta"><span>${esc(meta)}</span></div>
 </${tag}>`;

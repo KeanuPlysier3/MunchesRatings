@@ -132,14 +132,16 @@ a.pcard:active { transform: scale(.96) rotate(-1deg); }
 .pcard-photo { position: relative; aspect-ratio: 4 / 5; border-radius: 16px 34px 16px 16px; overflow: hidden; background: var(--deep); }
 .pcard-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pcard-photo::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(8, 22, 14, .88)); }
-.ph { position: absolute; inset: 0 0 28%; display: grid; place-items: center; font-family: var(--display); font-size: clamp(56px, 19vw, 96px); color: var(--bg); opacity: .5; }
+.ph { position: absolute; inset: 0 0 38%; display: grid; place-items: end; padding: 0 16px 0 0; font-family: var(--display); font-size: clamp(48px, 15vw, 80px); line-height: 1; color: var(--bg); opacity: .35; }
 .t-diamond .ph { color: var(--lime); }
 .pcard-dot { position: absolute; right: 12px; top: 12px; width: 11px; height: 11px; border-radius: 50%; background: var(--bg); z-index: 2; }
 .t-diamond .pcard-dot { background: var(--lime); }
 .pcard-rating { position: absolute; left: 8px; top: 8px; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 7px 9px 6px; background: var(--bg); color: var(--fg); border-radius: 12px; line-height: 1; }
 .pcard-rating b { font-family: var(--display); font-weight: 400; font-size: 28px; }
 .pcard-rating span { font-size: 10px; font-weight: 800; margin-top: 2px; letter-spacing: .06em; }
-.pcard-name { position: absolute; left: 10px; right: 10px; bottom: 9px; z-index: 2; color: var(--white); font-family: var(--display); font-size: clamp(20px, 6.4vw, 28px); line-height: .95; text-transform: uppercase; overflow-wrap: anywhere; }
+.pcard-name { position: absolute; left: 10px; right: 10px; bottom: 9px; z-index: 2; color: var(--white); font-family: var(--display); font-size: clamp(20px, 6.4vw, 28px); line-height: .95; text-transform: uppercase; overflow-wrap: break-word; }
+.pcard-name.long { font-size: clamp(17px, 5vw, 23px); }
+.pcard-name.xlong { font-size: clamp(14px, 4.1vw, 19px); }
 .pcard-meta { padding: 8px 3px 2px; }
 .pcard-meta span { display: inline-block; max-width: 100%; padding: 3px 8px 2px; border-radius: 7px; background: var(--tag-bg); color: var(--tag-fg); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
 .pcard-lg { width: 100%; max-width: 310px; margin: 0 auto; padding: 10px; border-radius: 30px; transform: rotate(-1.5deg); }
@@ -148,7 +150,9 @@ a.pcard:active { transform: scale(.96) rotate(-1deg); }
 .pcard-lg .pcard-rating b { font-size: 46px; }
 .pcard-lg .pcard-rating span { font-size: 13px; }
 .pcard-lg .pcard-name { left: 16px; right: 16px; bottom: 14px; font-size: 44px; }
-.pcard-lg .ph { font-size: 120px; }
+.pcard-lg .ph { font-size: 110px; padding-right: 24px; }
+.pcard-lg .pcard-name.long { font-size: 36px; }
+.pcard-lg .pcard-name.xlong { font-size: 30px; }
 .pcard-lg .pcard-meta { padding: 10px 6px 4px; }
 .pcard-lg .pcard-meta span { font-size: 13px; padding: 4px 10px 3px; }
 
