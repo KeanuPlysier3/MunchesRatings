@@ -79,6 +79,7 @@ import Layout from '../layouts/Layout.astro';
   import { getCreator, href, setCreator } from '../lib/config.ts';
   import { categoryAverage, categoryRating, clamp, emptyRatings, sanitize, type PlayerData } from '../lib/model.ts';
   import { fileToPhoto } from '../lib/photo.ts';
+  import { icon } from '../lib/icons.ts';
   import { nearestAxis, radarSVG, valueOnAxis, VB_H, VB_W } from '../lib/radar.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -136,7 +137,7 @@ import Layout from '../layouts/Layout.astro';
   function renderPhoto() {
     $('photo-box').innerHTML = data.photo
       ? photoHTML(data.photo, data.name)
-      : `${photoHTML('', '')}<span class="photo-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Add photo</span>`;
+      : `${photoHTML('', '')}<span class="photo-add">${icon('camera')}Add photo</span>`;
     $('photo-box').classList.toggle('has', !!data.photo);
     $('photo-actions').hidden = !data.photo;
   }

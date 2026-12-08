@@ -1,6 +1,6 @@
 /* ============================================================
    Munches Ratings – mobile first.
-   Flat colours, thick ink outlines, hard shadows, sticker details.
+   Flat colours, thick ink outlines, hard shadows.
    ============================================================ */
 :root {
   --ink: #0f2419;
@@ -88,12 +88,9 @@ button { cursor: pointer; }
 .hero h1 { font-size: clamp(40px, 12vw, 76px); color: var(--cream); }
 .hero mark { background: none; color: var(--lime); }
 .hero p { margin: 12px 0 18px; max-width: 34ch; font-size: 15px; color: #cfe0d5; }
-.hero .sticker { position: absolute; right: -14px; top: -10px; width: 112px; animation: spin 18s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 .scallop { height: 18px; background: radial-gradient(circle at 18px 0, var(--ink) 17.5px, transparent 18.5px) -2px 0 / 36px 18px repeat-x; margin-bottom: 18px; }
 @media (min-width: 760px) {
   .hero { padding: 44px 40px 36px; }
-  .hero .sticker { position: static; width: 170px; flex: none; margin-left: auto; }
 }
 .filters { display: grid; gap: 12px; }
 .search { display: flex; align-items: center; background: var(--paper); border: var(--line); border-radius: 14px; padding-left: 14px; }
@@ -118,13 +115,12 @@ button { cursor: pointer; }
 /* ---------- player card ---------- */
 .pcard {
   --bg: var(--orange);
-  position: relative; display: flex; flex-direction: column; min-width: 0;
+  display: flex; flex-direction: column; min-width: 0; padding: 8px 8px 12px;
   background: var(--bg); border: var(--line); border-radius: var(--r); box-shadow: var(--shadow);
-  padding: 8px 8px 0; text-decoration: none; color: var(--ink); overflow: hidden;
-  transition: transform .12s ease, box-shadow .12s ease;
+  text-decoration: none; color: var(--ink); transition: transform .12s ease, box-shadow .12s ease;
 }
 a.pcard:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
-@media (hover: hover) { a.pcard:hover { transform: translate(-2px, -2px) rotate(-1deg); box-shadow: 7px 7px 0 var(--ink); } }
+@media (hover: hover) { a.pcard:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); } }
 .t-bronze { --bg: var(--orange); }
 .t-silver { --bg: var(--paper); }
 .t-gold { --bg: var(--lime); }
@@ -132,37 +128,15 @@ a.pcard:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink
 .t-diamond { --bg: var(--cyan); }
 .pcard-photo { position: relative; aspect-ratio: 4 / 5; border: var(--line); border-radius: 14px; overflow: hidden; background: var(--deep); }
 .pcard-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ph { position: absolute; left: 14%; bottom: 0; width: 72%; height: 82%; fill: #2b5a42; }
-.pcard-ovr {
-  position: absolute; left: 6px; top: 6px; width: 46px; height: 46px; border-radius: 50%;
-  background: var(--ink); color: var(--lime); border: 2.5px solid var(--bg);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .9; transform: rotate(-8deg);
-}
-.pcard-ovr b { font-family: var(--display); font-weight: 400; font-size: 19px; }
-.pcard-ovr span { font-size: 8px; font-weight: 800; letter-spacing: .1em; }
-.pcard-pos { position: absolute; right: 6px; top: 6px; background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; padding: 1px 8px; font-weight: 800; font-size: 12px; }
-.pcard-pos i { font-style: normal; opacity: .6; }
-.pcard-name { font-family: var(--display); font-size: 16px; line-height: 1.05; text-transform: uppercase; margin: 9px 2px 0; overflow-wrap: anywhere; }
-.pcard-team { font-size: 12px; font-weight: 700; opacity: .7; margin: 3px 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pcard-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.pcard-stats li { display: flex; flex-direction: column; align-items: center; padding: 4px 0 3px; background: rgba(255, 255, 255, .45); border: 2px solid var(--ink); border-radius: 9px; line-height: 1.05; }
-.pcard-stats b { font-weight: 800; font-size: 14px; }
-.pcard-stats span { font-size: 9px; font-weight: 800; letter-spacing: .06em; opacity: .75; }
-.pcard-stats li.tier { background: var(--ink); color: var(--bg); justify-content: center; }
-.pcard-stats li.tier span { opacity: 1; font-size: 8.5px; }
-.pcard-by { margin: 0 -8px 0; padding: 6px 10px; background: var(--ink); color: var(--bg); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pcard-lg { max-width: 320px; width: 100%; margin: 0 auto; padding: 12px 12px 0; }
-.pcard-lg .pcard-ovr { width: 74px; height: 74px; left: 10px; top: 10px; border-width: 3px; }
-.pcard-lg .pcard-ovr b { font-size: 32px; }
-.pcard-lg .pcard-ovr span { font-size: 11px; }
-.pcard-lg .pcard-pos { right: 10px; top: 10px; font-size: 15px; padding: 3px 12px; }
-.pcard-lg .pcard-name { font-size: 26px; margin-top: 12px; }
-.pcard-lg .pcard-team { font-size: 14px; margin-bottom: 12px; }
-.pcard-lg .pcard-stats { gap: 6px; }
-.pcard-lg .pcard-stats b { font-size: 20px; }
-.pcard-lg .pcard-stats span { font-size: 10px; }
-.pcard-lg .pcard-stats li.tier span { font-size: 10px; }
-.pcard-lg .pcard-by { margin: 0 -12px 0; padding: 9px 14px; font-size: 12px; }
+.ph { position: absolute; inset: 0; display: grid; place-items: center; color: #4d7a62; }
+.ph .icon { width: 46%; height: auto; stroke-width: 1.5; }
+.pcard-ovr { position: absolute; left: 6px; bottom: 6px; min-width: 46px; padding: 6px 8px 4px; background: var(--ink); color: var(--lime); border-radius: 12px; font-family: var(--display); font-size: 22px; line-height: 1; text-align: center; }
+.pcard-name { font-family: var(--display); font-size: 16px; line-height: 1.05; text-transform: uppercase; margin: 10px 2px 0; overflow-wrap: anywhere; }
+.pcard-meta { font-size: 12px; font-weight: 700; margin: 4px 2px 0; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard-lg { max-width: 300px; width: 100%; margin: 0 auto; padding: 12px 12px 16px; }
+.pcard-lg .pcard-ovr { left: 10px; bottom: 10px; min-width: 72px; font-size: 38px; padding: 10px 12px 7px; border-radius: 16px; }
+.pcard-lg .pcard-name { font-size: 26px; margin-top: 14px; }
+.pcard-lg .pcard-meta { font-size: 14px; }
 
 /* ---------- charts ---------- */
 .chart-card { background: var(--ink); border-radius: var(--r); padding: 6px 4px; border: var(--line); }
@@ -184,7 +158,7 @@ a.pcard:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink
 .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-box.loading { opacity: .5; }
 .photo-add { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: var(--lime); border: var(--line); border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 14px; white-space: nowrap; box-shadow: 3px 3px 0 var(--ink); }
-.photo-add svg { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.photo-add .icon { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
 .photo-actions { display: flex; gap: 8px; }
 .fields { display: grid; gap: 16px; }
 .field { display: grid; gap: 6px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
@@ -262,11 +236,7 @@ a.pcard:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink
 html, body { overflow-x: clip; }
 main > *, .player-top > *, #chart-area > *, .compare > *, .review > *, .info-grid > *, .filters > *, .fields > * { min-width: 0; }
 select { max-width: 100%; text-overflow: ellipsis; }
-.pcard-by { margin-top: auto; }
-.pcard-stats { margin-bottom: 8px; }
-.pcard-lg .pcard-stats { margin-bottom: 12px; }
 @media (max-width: 759px) {
   .hero { padding-bottom: 26px; }
   .hero-text { padding-right: 0; }
-  .hero .sticker { top: auto; bottom: 14px; right: 12px; width: 92px; }
 }
