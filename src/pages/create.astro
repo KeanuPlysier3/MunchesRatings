@@ -178,7 +178,9 @@ import Layout from '../layouts/Layout.astro';
     $('new-person-field').hidden = fPerson.value !== '__new';
     if (isNew) fPersonNew.value = data.person;
   }
+  let filled = false; // the form only means something after fillInfo() put the data in it
   function fillInfo() {
+    filled = true;
     fCreator.value = data.creator || getCreator();
     fName.value = sameName(data.name, data.person) ? '' : data.name;
     fillPeople();
@@ -188,6 +190,7 @@ import Layout from '../layouts/Layout.astro';
     renderPhoto();
   }
   function readInfo() {
+    if (!filled) return;
     if (!editId) data.creator = fCreator.value.trim();
     data.person = (fPerson.value === '__new' ? fPersonNew.value : fPerson.value).trim().replace(/\s+/g, ' ');
     const known = roster.find((p) => p.id === slug(data.person));
