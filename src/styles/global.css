@@ -15,7 +15,7 @@
   --purple: #8b7cf6;
   --olive: #a4d81f;
   --r: 22px;
-  --display: Anton, Impact, 'Arial Narrow', sans-serif;
+  --display: Montserrat, system-ui, sans-serif;
   --body: Montserrat, system-ui, sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --nav-h: 68px;
@@ -246,3 +246,32 @@ a.pcard:active { transform: scale(.96) rotate(-1deg); }
 .sl-bars i { display: block; height: 6px; border-radius: 9px; background: var(--ink); }
 .sl-bars i.b { background: var(--orange); }
 .source { font-size: 13px; color: var(--muted); margin-top: 28px; }
+
+/* ---------- display type: Montserrat Black Italic ---------- */
+h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pill, .slider output, .statlist b, .ph {
+  font-family: var(--display); font-weight: 900; font-style: italic; letter-spacing: -0.03em;
+}
+.tag { padding: .08em .28em .04em .2em; }
+.logo { font-size: 17px; }
+.logo .tag { font-size: 13px; }
+.hero h1 { font-size: clamp(40px, 12vw, 68px); line-height: 1.02; }
+.bar b { font-size: 28px; }
+.list-head h2 { font-size: 27px; }
+.step-title { font-size: clamp(36px, 10.5vw, 58px); }
+.cat-head h1 { font-size: clamp(32px, 9.5vw, 52px); }
+.cat-score b { font-size: 28px; }
+.sec-title { font-size: 32px; }
+.chart-head h2 { font-size: 22px; }
+.score-pill { font-size: 18px; }
+.slider output { font-size: 20px; }
+.statlist b { font-size: 17px; }
+.pcard-rating b { font-size: 22px; }
+.pcard-name { font-size: clamp(15px, 4.6vw, 20px); line-height: 1.05; }
+.pcard-name.long { font-size: clamp(13px, 3.9vw, 17px); }
+.pcard-name.xlong { font-size: clamp(11px, 3.3vw, 14px); }
+.ph { font-size: clamp(40px, 12vw, 64px); }
+.pcard-lg .pcard-rating b { font-size: 38px; }
+.pcard-lg .pcard-name { font-size: 32px; }
+.pcard-lg .pcard-name.long { font-size: 27px; }
+.pcard-lg .pcard-name.xlong { font-size: 22px; }
+.pcard-lg .ph { font-size: 92px; }
