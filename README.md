@@ -8,19 +8,24 @@ Rate basketball players with octagon charts and turn them into 2K/FIFA-style pla
 
 Think of the site as a restaurant:
 
-1. **The menu** = the 7 categories (Shooting, Inside Scoring, Playmaking, Defense, Rebounding, Athleticism, Mental). Each has 8 attributes, so every chart is a real octagon.
+1. **The guest list** = the real players (Keanu, Rashid, Niels, …). Missing someone? Add them in the **Players** tab.
+   → `src/lib/roster.ts` (default names), `src/pages/players.astro`
+2. **The menu** = 7 categories (Shooting, Inside Scoring, Playmaking, Defense, Rebounding, Athleticism, Mental), 8 attributes each, so every chart is a real octagon.
    → `src/lib/attributes.ts`
-2. **Placing an order** = creating a player. You fill in your name and the player's info, then go through one octagon per category (drag the points or use the sliders, 1–20). You can add a photo (it gets cropped and shrunk on the phone first).
-   → `src/lib/photo.ts` makes the photo small enough to fit in the issue
-   → `src/pages/create.astro`
-3. **The kitchen ticket** = the order is written as a GitHub issue in this repo (a small JSON block inside the issue).
-   → `src/lib/model.ts` (`buildIssue` / `parseIssue`) and `src/lib/api.ts` (`createPlayer`)
-4. **Serving the food** = the home page reads every issue through the GitHub REST API and shows each player as a card with an overall rating (OVR).
-   → `src/pages/index.astro`, `src/lib/card.ts`
-5. **Asking who ordered what** = click a creator's name to filter, so you only see the players they rated.
-   → `src/pages/index.astro` (`?by=Name`)
-6. **Looking at the plate up close** = clicking a card shows all octagons for that player. You can compare with another player (green vs blue, like in FM).
-   → `src/pages/player.astro`, `src/lib/radar.ts`
+3. **Placing an order** = a stat sheet. You set your own name first (everyone sees who wrote it), pick **who** you rate, optionally give them a nickname (e.g. "Rasmiel" for Rashid), add a photo, and fill in one octagon per category.
+   → `src/pages/create.astro`, `src/lib/photo.ts`
+4. **Changing your order** = the person who wrote a stat sheet sees **Edit my stats** on it.
+   → `src/pages/player.astro` → `create/?edit=…`, `updatePlayer` in `src/lib/api.ts`
+5. **The kitchen tickets** = everything is saved as a GitHub issue: 🏀 stat sheets, 👤 added players, ⚔️ 1v1 games.
+   → `src/lib/model.ts` (`buildIssue`, `buildPersonIssue`, `buildGameIssue`), `src/lib/api.ts` (`fetchAll`)
+6. **The Stats tab** = every stat sheet ever made; tap a name to see only that person's ratings.
+   → `src/pages/index.astro`
+7. **The Rankings tab** = for each real player, all stat sheets about them are averaged. Top 3 on a podium, the rest below.
+   → `src/lib/people.ts` (`buildWorld`, `ranked`), `src/pages/rankings.astro`
+8. **A player's page** = their average card, average octagons, 1v1 record and every stat sheet about them.
+   → `src/pages/person.astro`, `src/lib/octagons.ts`
+9. **The 1v1 tab** = log who played who and who won. The ladder uses Elo (like chess): everyone starts at 1000, beating someone ranked higher gives more points.
+   → `src/pages/1v1.astro`, `src/lib/elo.ts`
 
 ### Ratings
 

@@ -30,7 +30,6 @@ import Layout from '../layouts/Layout.astro';
   function render() {
     document.title = `${player.name} · Munches Ratings`;
     const date = new Date(player.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-    const edited = player.updatedAt && player.updatedAt.slice(0, 16) !== player.createdAt.slice(0, 16);
     const personId = personIdOf(player, buildRoster(all));
     const personName = player.person || player.name;
     const mine = sameName(player.creator, getCreator());
@@ -46,7 +45,7 @@ import Layout from '../layouts/Layout.astro';
       <section class="player-top">
         <div class="player-card">${cardHTML(player, { large: true })}</div>
         <div class="player-info">
-          <p class="byline">Stats by <a href="${href(`?by=${encodeURIComponent(player.creator)}`)}">${esc(player.creator)}</a> · ${date}${edited ? ' · edited' : ''}</p>
+          <p class="byline">Stats by <a href="${href(`?by=${encodeURIComponent(player.creator)}`)}">${esc(player.creator)}</a> · ${date}</p>
           ${
             personId
               ? `<a class="person-link" href="${href(`person/?id=${encodeURIComponent(personId)}`)}"><span>Real player</span><b>${esc(personName)}</b><i>→</i></a>`
