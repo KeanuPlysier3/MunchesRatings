@@ -3,11 +3,11 @@
 // Labels wrap onto two lines and text is big, so it stays readable on a phone.
 import { MAX } from './attributes.ts';
 
-export const VB_W = 760;
-export const VB_H = 600;
+export const VB_W = 720;
+export const VB_H = 584;
 export const CX = VB_W / 2;
 export const CY = VB_H / 2;
-export const R = 168;
+export const R = 160;
 
 export const LIME = '#c6f432';
 export const PINK = '#f49cf0';
@@ -15,9 +15,9 @@ const INK = '#0f2419';
 const CREAM = '#f6efe1';
 const RING_FILLS = ['#14301f', '#183926', '#1d432e', '#244e38', '#2c5a42'];
 
-const FONT = 22; // label size
-const NUM = 24; // value size
-const LINE = 28;
+const FONT = 26; // label size
+const NUM = 28; // value size
+const LINE = 32;
 
 export function angleFor(i: number, n: number): number {
   return -Math.PI / 2 + (i * 2 * Math.PI) / n;

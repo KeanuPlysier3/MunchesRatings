@@ -47,7 +47,7 @@ import Layout from '../layouts/Layout.astro';
         <div class="chart-head"><h2>${isOverview ? 'Overview' : esc(c!.name)}</h2><span class="score-pill">${score}</span></div>
         ${radarSVG({ labels, a, b })}
       </div>
-      <ul class="statlist${b ? ' two' : ''}">${rows}</ul>`;
+      <ul class="statlist${b ? ' cmp' : ''}">${rows}</ul>`;
   }
 
   function render() {
