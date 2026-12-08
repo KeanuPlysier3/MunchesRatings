@@ -1,0 +1,309 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Create player" active="create">
+  <ol class="steps" id="steps"></ol>
+
+  <section class="wizard" id="wizard">
+    <!-- step 0: player info -->
+    <div class="panel step-info" id="step-info">
+      <h1>New player</h1>
+      <p class="muted">Who are you rating? Next you'll fill in one octagon per category.</p>
+      <div class="form">
+        <label>Your name (creator)<input id="f-creator" maxlength="30" required placeholder="e.g. Keanu" /></label>
+        <label>Player name<input id="f-name" maxlength="40" required placeholder="e.g. Stephen Curry" /></label>
+        <label>Position
+          <div class="seg" id="f-position">
+            <button type="button" data-v="PG">PG</button><button type="button" data-v="SG">SG</button><button
+              type="button"
+              data-v="SF">SF</button
+            ><button type="button" data-v="PF">PF</button><button type="button" data-v="C">C</button>
+          </div>
+        </label>
+        <div class="two">
+          <label>Jersey #<input id="f-number" maxlength="2" inputmode="numeric" placeholder="30" /></label>
+          <label>Team<input id="f-team" maxlength="30" placeholder="Optional" /></label>
+        </div>
+      </div>
+      <p class="error" id="info-error" hidden></p>
+    </div>
+
+    <!-- steps 1..7: categories -->
+    <div class="panel step-cat" id="step-cat" hidden>
+      <div class="cat-head">
+        <div>
+          <p class="eyebrow" id="cat-count"></p>
+          <h1 id="cat-name"></h1>
+          <p class="muted" id="cat-desc"></p>
+        </div>
+        <div class="cat-score"><strong id="cat-score">50</strong><span>category</span></div>
+      </div>
+      <div class="cat-body">
+        <div class="chart-wrap" id="chart" title="Drag the points to set values"></div>
+        <div class="sliders" id="sliders"></div>
+      </div>
+      <p class="hint">Tip: drag the green points on the octagon, or use the sliders. Scale is 1–20.</p>
+    </div>
+
+    <!-- step 8: review -->
+    <div class="panel step-review" id="step-review" hidden>
+      <h1>Review</h1>
+      <div class="review">
+        <div id="review-card"></div>
+        <div>
+          <h2 class="label">Overview</h2>
+          <div class="chart-wrap" id="review-chart"></div>
+        </div>
+      </div>
+      <div class="submit-box" id="submit-box"></div>
+    </div>
+
+    <div class="wizard-nav">
+      <button class="btn btn-ghost" id="back" type="button">← Back</button>
+      <button class="btn btn-primary" id="next" type="button">Next →</button>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  import { CATEGORIES, MAX, MIN } from '../lib/attributes.ts';
+  import { createPlayer, hasToken } from '../lib/api.ts';
+  import { cardHTML, esc } from '../lib/card.ts';
+  import { getCreator, href, setCreator } from '../lib/config.ts';
+  import { categoryAverage, categoryRating, clamp, emptyRatings, sanitize, type PlayerData } from '../lib/model.ts';
+  import { nearestAxis, radarSVG, valueOnAxis, VB_W, VB_H } from '../lib/radar.ts';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const DRAFT = 'po:draft';
+  const LAST = CATEGORIES.length + 1; // review step index
+
+  let data: PlayerData = loadDraft();
+  let step = 0;
+  let active = -1;
+
+  function loadDraft(): PlayerData {
+    try {
+      const d = sanitize({ creator: getCreator() || 'x', name: 'x', ...JSON.parse(localStorage.getItem(DRAFT) || '{}') });
+      if (d) {
+        if (d.name === 'x') d.name = '';
+        if (d.creator === 'x') d.creator = '';
+        return d;
+      }
+    } catch {}
+    return { creator: getCreator(), name: '', position: 'PG', number: '', team: '', ratings: emptyRatings() };
+  }
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT, JSON.stringify(data));
+    } catch {}
+  }
+
+  // ---------- step list ----------
+  const stepNames = ['Player', ...CATEGORIES.map((c) => c.name), 'Review'];
+  function renderSteps() {
+    $('steps').innerHTML = stepNames
+      .map(
+        (n, i) =>
+          `<li class="${i === step ? 'on' : i < step ? 'done' : ''}"><button type="button" data-i="${i}" ${i > step && !infoValid() ? 'disabled' : ''}><span>${i === 0 ? '★' : i === LAST ? '✓' : i}</span>${esc(n)}</button></li>`,
+      )
+      .join('');
+  }
+  $('steps').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (b && !b.disabled) go(Number(b.dataset.i));
+  });
+
+  // ---------- info ----------
+  const fCreator = $<HTMLInputElement>('f-creator');
+  const fName = $<HTMLInputElement>('f-name');
+  const fNumber = $<HTMLInputElement>('f-number');
+  const fTeam = $<HTMLInputElement>('f-team');
+  const fPos = $('f-position');
+
+  function fillInfo() {
+    fCreator.value = data.creator || getCreator();
+    fName.value = data.name;
+    fNumber.value = data.number;
+    fTeam.value = data.team;
+    fPos.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === data.position));
+  }
+  function readInfo() {
+    data.creator = fCreator.value.trim();
+    data.name = fName.value.trim();
+    data.number = fNumber.value.replace(/[^0-9]/g, '').slice(0, 2);
+    data.team = fTeam.value.trim();
+    saveDraft();
+  }
+  function infoValid() {
+    return Boolean(data.creator.trim() && data.name.trim());
+  }
+  [fName, fNumber, fTeam].forEach((el) => el.addEventListener('input', () => (readInfo(), renderSteps())));
+  fCreator.addEventListener('input', () => {
+    readInfo();
+    setCreator(data.creator);
+    renderSteps();
+  });
+  window.addEventListener('creator-change', (e) => {
+    const v = (e as CustomEvent).detail as string;
+    if (document.activeElement !== fCreator) {
+      fCreator.value = v;
+      data.creator = v;
+      saveDraft();
+    }
+  });
+  fPos.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    data.position = b.dataset.v!;
+    saveDraft();
+    fillInfo();
+  });
+
+  // ---------- category ----------
+  function cat() {
+    return CATEGORIES[step - 1];
+  }
+  function drawChart() {
+    const c = cat();
+    $('chart').innerHTML = radarSVG({ labels: c.attributes, a: data.ratings[c.key], interactive: true, activeIndex: active });
+    $('cat-score').textContent = String(categoryRating(data.ratings, c.key));
+  }
+  function renderCategory() {
+    const c = cat();
+    $('cat-count').textContent = `Category ${step} of ${CATEGORIES.length}`;
+    $('cat-name').textContent = c.name;
+    $('cat-desc').textContent = c.description;
+    $('sliders').innerHTML = c.attributes
+      .map(
+        (a, i) => `<label class="slider" data-i="${i}">
+          <span class="s-name">${esc(a)}</span>
+          <input type="range" min="${MIN}" max="${MAX}" step="1" value="${data.ratings[c.key][i]}" data-i="${i}" aria-label="${esc(a)}" />
+          <output>${data.ratings[c.key][i]}</output>
+        </label>`,
+      )
+      .join('');
+    drawChart();
+  }
+  function setValue(i: number, v: number) {
+    const c = cat();
+    data.ratings[c.key][i] = clamp(v);
+    const row = $('sliders').querySelector(`label[data-i="${i}"]`)!;
+    (row.querySelector('input') as HTMLInputElement).value = String(data.ratings[c.key][i]);
+    row.querySelector('output')!.textContent = String(data.ratings[c.key][i]);
+    saveDraft();
+    drawChart();
+  }
+  $('sliders').addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.type === 'range') setValue(Number(t.dataset.i), Number(t.value));
+  });
+  $('sliders').addEventListener('focusin', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.dataset.i) {
+      active = Number(t.dataset.i);
+      drawChart();
+    }
+  });
+  $('sliders').addEventListener('focusout', () => {
+    active = -1;
+    drawChart();
+  });
+
+  // drag on the octagon
+  const chart = $('chart');
+  let dragging = false;
+  function pointer(e: PointerEvent) {
+    const svg = chart.querySelector('svg');
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * VB_W;
+    const y = ((e.clientY - r.top) / r.height) * VB_H;
+    const n = cat().attributes.length;
+    if (active < 0) active = nearestAxis(x, y, n); // lock to one axis while dragging
+    setValue(active, valueOnAxis(x, y, active, n));
+  }
+  chart.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    active = -1;
+    chart.setPointerCapture(e.pointerId);
+    pointer(e);
+    e.preventDefault();
+  });
+  chart.addEventListener('pointermove', (e) => dragging && pointer(e));
+  const stop = () => {
+    dragging = false;
+    active = -1;
+    if (step >= 1 && step <= CATEGORIES.length) drawChart();
+  };
+  chart.addEventListener('pointerup', stop);
+  chart.addEventListener('pointercancel', stop);
+
+  // ---------- review ----------
+  function renderReview() {
+    $('review-card').innerHTML = cardHTML(data, { large: true });
+    $('review-chart').innerHTML = radarSVG({
+      labels: CATEGORIES.map((c) => c.name),
+      a: CATEGORIES.map((c) => Math.round(categoryAverage(data.ratings, c.key) * 10) / 10),
+    });
+    $('submit-box').innerHTML = hasToken()
+      ? `<p class="muted">Saving creates a public entry for <b>${esc(data.name)}</b> under your name <b>${esc(data.creator)}</b>.</p>`
+      : `<p class="muted">Saving opens GitHub with your player filled in. Press <b>Create</b> there (a free GitHub account is needed). Once the site owner adds a token, players save directly.</p>`;
+  }
+
+  async function submit() {
+    const btn = $<HTMLButtonElement>('next');
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      const res = await createPlayer(data);
+      if (res.mode === 'api') {
+        localStorage.removeItem(DRAFT);
+        location.href = href(`player/?id=${res.id}&new=1`);
+        return;
+      }
+      window.open(res.url, '_blank', 'noopener');
+      $('submit-box').innerHTML = `<p class="ok">GitHub opened in a new tab. Press <b>Create</b> there, then <a href="${href(`?by=${encodeURIComponent(data.creator)}`)}">see your players →</a></p>
+        <p class="muted">Tab didn't open? <a href="${esc(res.url)}" target="_blank" rel="noopener">Open GitHub</a></p>`;
+      btn.textContent = 'Open again';
+    } catch (err) {
+      $('submit-box').innerHTML = `<p class="error">${esc((err as Error).message)}</p>`;
+      btn.textContent = 'Try again';
+    }
+    btn.disabled = false;
+  }
+
+  // ---------- navigation ----------
+  function go(i: number) {
+    readIfInfo();
+    if (i > 0 && !infoValid()) {
+      const err = $('info-error');
+      err.hidden = false;
+      err.textContent = 'Fill in your name and the player name first.';
+      i = 0;
+    } else $('info-error').hidden = true;
+    step = Math.max(0, Math.min(LAST, i));
+    active = -1;
+    $('step-info').hidden = step !== 0;
+    $('step-cat').hidden = !(step >= 1 && step <= CATEGORIES.length);
+    $('step-review').hidden = step !== LAST;
+    if (step === 0) fillInfo();
+    else if (step === LAST) renderReview();
+    else renderCategory();
+    $<HTMLButtonElement>('back').style.visibility = step === 0 ? 'hidden' : 'visible';
+    $('next').textContent =
+      step === LAST ? (hasToken() ? 'Save player' : 'Save via GitHub') : step === CATEGORIES.length ? 'Review →' : `Next: ${stepNames[step + 1]} →`;
+    renderSteps();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function readIfInfo() {
+    if (step === 0) readInfo();
+  }
+  $('back').addEventListener('click', () => go(step - 1));
+  $('next').addEventListener('click', () => (step === LAST ? submit() : go(step + 1)));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && step === 0 && (e.target as HTMLElement).tagName === 'INPUT') go(1);
+  });
+
+  go(0);
+</script>

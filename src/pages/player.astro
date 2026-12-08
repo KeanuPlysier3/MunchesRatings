@@ -1,0 +1,98 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Player">
+  <p><a class="back" id="back" href="./">← All players</a></p>
+  <div id="root"><div class="skeleton tall"></div></div>
+</Layout>
+
+<script>
+  import { CATEGORIES } from '../lib/attributes.ts';
+  import { fetchPlayers } from '../lib/api.ts';
+  import { cardHTML, esc } from '../lib/card.ts';
+  import { href } from '../lib/config.ts';
+  import { categoryAverage, overall, type Player } from '../lib/model.ts';
+  import { BLUE, GREEN, radarSVG } from '../lib/radar.ts';
+
+  const root = document.getElementById('root')!;
+  const params = new URLSearchParams(location.search);
+  const id = Number(params.get('id'));
+  (document.getElementById('back') as HTMLAnchorElement).href = href('');
+
+  const overviewValues = (p: Player) => CATEGORIES.map((c) => Math.round(categoryAverage(p.ratings, c.key) * 10) / 10);
+
+  function render(p: Player, all: Player[], other: Player | null) {
+    document.title = `${p.name} · Player Octagons`;
+    const date = new Date(p.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const options = all
+      .filter((x) => x.id !== p.id)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((x) => `<option value="${x.id}" ${other && other.id === x.id ? 'selected' : ''}>${esc(x.name)} (${overall(x.ratings)}) · by ${esc(x.creator)}</option>`)
+      .join('');
+    const legend = other
+      ? `<div class="legend"><span style="--c:${GREEN}">${esc(p.name)} · ${overall(p.ratings)}</span><span style="--c:${BLUE}">${esc(other.name)} · ${overall(other.ratings)}</span></div>`
+      : '';
+
+    root.innerHTML = `
+      ${params.get('new') ? '<p class="ok banner">Player saved! 🎉</p>' : ''}
+      <section class="player-top">
+        <div>${cardHTML(p, { large: true })}</div>
+        <div class="player-meta">
+          <p class="eyebrow">Rated by <a href="${href(`?by=${encodeURIComponent(p.creator)}`)}">${esc(p.creator)}</a> · ${date}</p>
+          <h1>${esc(p.name)}</h1>
+          <div class="compare">
+            <label for="cmp">Compare with</label>
+            <select id="cmp"><option value="">Nobody</option>${options}</select>
+          </div>
+          ${legend}
+          <div class="chart-wrap">${radarSVG({ labels: CATEGORIES.map((c) => c.name), a: overviewValues(p), b: other ? overviewValues(other) : null })}</div>
+        </div>
+      </section>
+      <h2 class="label">Octagons</h2>
+      <section class="octagons">
+        ${CATEGORIES.map(
+          (c) => `<article class="panel oct">
+            <h3>${esc(c.name)}</h3>
+            <div class="chart-wrap">${radarSVG({ labels: c.attributes, a: p.ratings[c.key], b: other ? other.ratings[c.key] : null })}</div>
+          </article>`,
+        ).join('')}
+      </section>
+      <p class="muted small">Stored as <a href="${esc(p.url)}" target="_blank" rel="noopener">GitHub issue #${p.id}</a>.</p>`;
+
+    document.getElementById('cmp')!.addEventListener('change', (e) => {
+      const v = Number((e.target as HTMLSelectElement).value);
+      const u = new URL(location.href);
+      if (v) u.searchParams.set('vs', String(v));
+      else u.searchParams.delete('vs');
+      u.searchParams.delete('new');
+      history.replaceState(null, '', u);
+      params.delete('new');
+      render(p, all, all.find((x) => x.id === v) || null);
+    });
+  }
+
+  async function load() {
+    if (!id) {
+      root.innerHTML = '<p class="empty">No player selected.</p>';
+      return;
+    }
+    try {
+      let all = await fetchPlayers();
+      let p = all.find((x) => x.id === id);
+      if (!p) {
+        all = await fetchPlayers(true); // just created? bypass the cache
+        p = all.find((x) => x.id === id);
+      }
+      if (!p) {
+        root.innerHTML = '<p class="empty">This player does not exist (anymore).</p>';
+        return;
+      }
+      const vs = Number(params.get('vs'));
+      render(p, all, all.find((x) => x.id === vs) || null);
+    } catch (err) {
+      root.innerHTML = `<p class="empty error">${esc((err as Error).message)}</p>`;
+    }
+  }
+  load();
+</script>

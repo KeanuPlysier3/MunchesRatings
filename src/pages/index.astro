@@ -1,0 +1,140 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout active="players">
+  <section class="hero">
+    <div>
+      <h1>Rate your hoopers.</h1>
+      <p>
+        Build a player one octagon at a time: shooting, inside scoring, playmaking, defense, rebounding, athleticism and
+        mental. Filter by creator to see who rated who.
+      </p>
+    </div>
+    <a class="btn btn-primary" id="hero-create" href="create/">+ Create player</a>
+  </section>
+
+  <section class="toolbar">
+    <div class="search">
+      <input id="search" type="search" placeholder="Search players or teams…" />
+    </div>
+    <button class="btn btn-ghost" id="mine" type="button">Only mine</button>
+    <button class="btn btn-ghost" id="refresh" type="button" title="Reload from GitHub">↻</button>
+  </section>
+
+  <section>
+    <h2 class="label">Creators</h2>
+    <div class="chips" id="creators"><span class="muted">Loading…</span></div>
+  </section>
+
+  <section>
+    <div class="row-between">
+      <h2 class="label" id="result-title">All players</h2>
+      <select id="sort" aria-label="Sort players">
+        <option value="new">Newest</option>
+        <option value="ovr">Highest OVR</option>
+        <option value="name">Name A–Z</option>
+      </select>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden></p>
+  </section>
+</Layout>
+
+<script>
+  import { fetchPlayers } from '../lib/api.ts';
+  import { cardHTML, esc } from '../lib/card.ts';
+  import { getCreator, href } from '../lib/config.ts';
+  import { overall, sameName, type Player } from '../lib/model.ts';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const grid = $('grid');
+  const creatorsEl = $('creators');
+  const empty = $('empty');
+  const search = $<HTMLInputElement>('search');
+  const sort = $<HTMLSelectElement>('sort');
+  const title = $('result-title');
+  $<HTMLAnchorElement>('hero-create').href = href('create/');
+
+  const params = new URLSearchParams(location.search);
+  let filter = params.get('by') || '';
+  let players: Player[] = [];
+
+  function setFilter(name: string) {
+    filter = name;
+    const u = new URL(location.href);
+    if (name) u.searchParams.set('by', name);
+    else u.searchParams.delete('by');
+    history.replaceState(null, '', u);
+    render();
+  }
+
+  function renderCreators() {
+    const counts = new Map<string, { name: string; n: number }>();
+    for (const p of players) {
+      const k = p.creator.toLowerCase();
+      const e = counts.get(k) || { name: p.creator, n: 0 };
+      e.n++;
+      counts.set(k, e);
+    }
+    const list = [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    if (!list.length) {
+      creatorsEl.innerHTML = '<span class="muted">Nobody has created a player yet.</span>';
+      return;
+    }
+    const chip = (name: string, n: number, on: boolean) =>
+      `<button type="button" class="chip${on ? ' on' : ''}" data-name="${esc(name)}">${esc(name || 'Everyone')}<span>${n}</span></button>`;
+    creatorsEl.innerHTML =
+      chip('', players.length, !filter) + list.map((c) => chip(c.name, c.n, !!filter && sameName(filter, c.name))).join('');
+  }
+
+  function render() {
+    renderCreators();
+    const q = search.value.trim().toLowerCase();
+    let list = players.filter((p) => !filter || sameName(p.creator, filter));
+    if (q) list = list.filter((p) => `${p.name} ${p.team} ${p.position}`.toLowerCase().includes(q));
+    if (sort.value === 'ovr') list = [...list].sort((a, b) => overall(b.ratings) - overall(a.ratings));
+    if (sort.value === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    title.textContent = filter ? `Players rated by ${filter} (${list.length})` : `All players (${list.length})`;
+    grid.innerHTML = list.map((p) => cardHTML(p, { href: href(`player/?id=${p.id}`) })).join('');
+    empty.hidden = list.length > 0;
+    if (!list.length) {
+      empty.innerHTML = filter
+        ? `No players by <b>${esc(filter)}</b> yet. <a href="${href('create/')}">Create one →</a>`
+        : `No players found. <a href="${href('create/')}">Create the first one →</a>`;
+    }
+  }
+
+  creatorsEl.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button.chip') as HTMLButtonElement | null;
+    if (b) setFilter(b.dataset.name || '');
+  });
+  search.addEventListener('input', render);
+  sort.addEventListener('change', render);
+  $('mine').addEventListener('click', () => {
+    const me = getCreator();
+    if (!me) {
+      const input = document.getElementById('you-input') as HTMLInputElement;
+      input.focus();
+      input.classList.add('pulse');
+      setTimeout(() => input.classList.remove('pulse'), 1200);
+      return;
+    }
+    setFilter(me);
+  });
+
+  async function load(force = false) {
+    grid.innerHTML = '<div class="skeleton"></div>'.repeat(4);
+    try {
+      players = await fetchPlayers(force);
+      render();
+    } catch (err) {
+      grid.innerHTML = '';
+      creatorsEl.innerHTML = '';
+      empty.hidden = false;
+      empty.innerHTML = `<span class="error">${esc((err as Error).message)}</span>`;
+    }
+  }
+  $('refresh').addEventListener('click', () => load(true));
+  load();
+</script>

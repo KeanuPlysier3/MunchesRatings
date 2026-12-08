@@ -1,0 +1,59 @@
+---
+import '../styles/global.css';
+interface Props {
+  title?: string;
+  active?: 'players' | 'create';
+}
+const { title = 'Player Octagons', active } = Astro.props;
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>{title === 'Player Octagons' ? title : `${title} · Player Octagons`}</title>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href={base}>
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+          <polygon points="11,2 21,2 30,11 30,21 21,30 11,30 2,21 2,11" fill="none" stroke="#22e3a0" stroke-width="3"></polygon>
+          <polygon points="16,7 24,13 22,23 11,24 8,13" fill="#22e3a0" fill-opacity=".35" stroke="#4fc3f7" stroke-width="2"></polygon>
+        </svg>
+        <span>Player<b>Octagons</b></span>
+      </a>
+      <nav class="nav-links">
+        <a href={base} class={active === 'players' ? 'on' : ''}>Players</a>
+        <a href={`${base}create/`} class={active === 'create' ? 'on' : ''}>+ Create player</a>
+      </nav>
+      <label class="you">
+        <span>Your name</span>
+        <input id="you-input" type="text" maxlength="30" placeholder="Type your name" autocomplete="nickname" />
+      </label>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="foot">Every player is stored as a GitHub issue · built with Astro</footer>
+
+    <script>
+      import { getCreator, setCreator } from '../lib/config.ts';
+      const input = document.getElementById('you-input') as HTMLInputElement;
+      input.value = getCreator();
+      input.addEventListener('input', () => setCreator(input.value));
+      window.addEventListener('creator-change', (e) => {
+        const v = (e as CustomEvent).detail as string;
+        if (document.activeElement !== input) input.value = v;
+      });
+    </script>
+  </body>
+</html>
