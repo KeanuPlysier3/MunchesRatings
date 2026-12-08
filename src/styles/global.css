@@ -187,7 +187,6 @@ a.pcard:active { transform: scale(.96) rotate(-1deg); }
 .cat-count { margin: 0 0 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; opacity: .75; }
 .cat-score { flex: none; display: grid; place-items: center; width: 70px; height: 70px; border-radius: 20px; background: var(--ink); color: var(--lime); transform: rotate(5deg); }
 .cat-score b { font-family: var(--display); font-weight: 400; font-size: 34px; }
-#chart { touch-action: none; }
 .hint { font-size: 14px; text-align: center; margin: 14px 0 24px; color: var(--muted); }
 .sliders { display: grid; gap: 4px; background: var(--white); border-radius: var(--r); padding: 8px 18px; }
 @media (min-width: 760px) { .sliders { grid-template-columns: 1fr 1fr; column-gap: 40px; } }

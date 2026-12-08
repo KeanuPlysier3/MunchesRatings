@@ -55,7 +55,7 @@ import Layout from '../layouts/Layout.astro';
       <div class="cat-score"><b id="cat-score">50</b></div>
     </header>
     <div class="chart-card" id="chart"></div>
-    <p class="hint">Drag the dots or use the sliders · 1 to 20</p>
+    <p class="hint">Use the sliders · 1 to 20</p>
     <div class="sliders" id="sliders"></div>
   </section>
 
@@ -84,7 +84,7 @@ import Layout from '../layouts/Layout.astro';
   import { categoryAverage, categoryRating, clamp, emptyRatings, sameName, sanitize, type PlayerData } from '../lib/model.ts';
   import { fileToPhoto } from '../lib/photo.ts';
   import { icon } from '../lib/icons.ts';
-  import { nearestAxis, radarSVG, valueOnAxis, VB_H, VB_W } from '../lib/radar.ts';
+  import { radarSVG } from '../lib/radar.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const params = new URLSearchParams(location.search);
@@ -313,37 +313,6 @@ import Layout from '../layouts/Layout.astro';
     active = -1;
     drawChart();
   });
-
-  // drag on the octagon
-  const chart = $('chart');
-  let dragging = false;
-  function pointer(e: PointerEvent) {
-    const svg = chart.querySelector('svg');
-    if (!svg) return;
-    const r = svg.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * VB_W;
-    const y = ((e.clientY - r.top) / r.height) * VB_H;
-    const n = cat().attributes.length;
-    if (active < 0) active = nearestAxis(x, y, n); // lock to one axis while dragging
-    setValue(active, valueOnAxis(x, y, active, n));
-  }
-  chart.addEventListener('pointerdown', (e) => {
-    if (step < 1 || step > CATEGORIES.length) return;
-    dragging = true;
-    active = -1;
-    chart.setPointerCapture(e.pointerId);
-    pointer(e);
-    e.preventDefault();
-  });
-  chart.addEventListener('pointermove', (e) => dragging && pointer(e));
-  const stop = () => {
-    if (!dragging) return;
-    dragging = false;
-    active = -1;
-    drawChart();
-  };
-  chart.addEventListener('pointerup', stop);
-  chart.addEventListener('pointercancel', stop);
 
   // ---------- review ----------
   function renderReview() {
