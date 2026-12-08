@@ -12,6 +12,7 @@ import Layout from '../layouts/Layout.astro';
   <section class="step" id="step-info">
     <h1 class="step-title" id="info-title">Rate a <span class="tag">player</span></h1>
     <p class="error banner-error" id="locked" hidden></p>
+    <div class="draft-note" id="draft-note" hidden></div>
     <div class="info-grid">
       <div class="photo-pick" id="photo-pick">
         <input type="file" id="photo-input" accept="image/*" hidden />
@@ -75,7 +76,7 @@ import Layout from '../layouts/Layout.astro';
 </Layout>
 
 <script>
-  import { CATEGORIES, MAX, MIN } from '../lib/attributes.ts';
+  import { CATEGORIES, DEFAULT, MAX, MIN } from '../lib/attributes.ts';
   import { createPlayer, fetchAll, fetchPlayer, hasToken, updatePlayer } from '../lib/api.ts';
   import { buildRoster, slug, type Person } from '../lib/roster.ts';
   import { cardHTML, esc, photoHTML } from '../lib/card.ts';
@@ -104,8 +105,16 @@ import Layout from '../layouts/Layout.astro';
     photo: '',
     ratings: emptyRatings(),
   });
+  /** Has this sheet been worked on (anything other than the empty starting values)? */
+  const isDirty = (d: PlayerData) =>
+    Boolean(d.photo || d.number || d.team) || CATEGORIES.some((c) => d.ratings[c.key].some((v) => v !== DEFAULT));
+
   let data: PlayerData = editId ? fresh() : loadDraft();
-  if (!editId && params.get('person')) data.person = params.get('person')!;
+  // coming from "Rate Rashid" on someone's page: an old draft for someone else should not carry over
+  if (!editId && params.get('person')) {
+    if (data.person && slug(data.person) !== slug(params.get('person')!)) data = fresh();
+    data.person = params.get('person')!;
+  }
   let step = 0;
   let active = -1;
 
@@ -192,9 +201,29 @@ import Layout from '../layouts/Layout.astro';
   [fName, fNumber, fTeam, fPersonNew].forEach((el) => el.addEventListener('input', readInfo));
   fPerson.addEventListener('change', () => {
     $('new-person-field').hidden = fPerson.value !== '__new';
+    const picked = fPerson.value === '__new' ? '' : fPerson.value;
+    // switching to someone else: start with empty stats instead of the previous person's numbers
+    if (!editId && data.person && picked && slug(picked) !== slug(data.person) && isDirty(data)) {
+      const creator = data.creator;
+      data = { ...fresh(), creator, person: picked };
+      fillInfo();
+      showNote(`New rating for <b>${esc(picked)}</b>, starting from empty stats.`, false);
+    }
     if (fPerson.value === '__new') fPersonNew.focus();
     readInfo();
   });
+
+  function showNote(html: string, withButton: boolean) {
+    const note = $('draft-note');
+    note.hidden = false;
+    note.innerHTML = `<span>${html}</span>${withButton ? '<button type="button" class="btn btn-sm btn-line" id="fresh-btn">Start fresh</button>' : ''}`;
+    note.querySelector('#fresh-btn')?.addEventListener('click', () => {
+      localStorage.removeItem(DRAFT);
+      data = { ...fresh(), person: '' };
+      note.hidden = true;
+      go(0);
+    });
+  }
   fCreator.addEventListener('input', () => {
     readInfo();
     setCreator(data.creator);
@@ -344,6 +373,7 @@ import Layout from '../layouts/Layout.astro';
         location.href = href(`player/?id=${res.id}&new=1`);
         return;
       }
+      localStorage.removeItem(DRAFT); // it's in the GitHub form now
       window.open(res.url, '_blank', 'noopener');
       $('submit-box').innerHTML = `GitHub opened in a new tab. Press <b>Create</b> there, then <a href="${href(`?by=${encodeURIComponent(data.creator)}`)}">see your players</a>.<br/><a href="${esc(res.url)}" target="_blank" rel="noopener">Tab didn't open? Tap here.</a>`;
       btn.textContent = 'Open GitHub again';
@@ -418,6 +448,11 @@ import Layout from '../layouts/Layout.astro';
         $('locked').hidden = false;
         $('locked').textContent = (e as Error).message;
       });
+  }
+
+  // tell people when they're continuing an unfinished rating, instead of silently showing old numbers
+  if (!editId && isDirty(data)) {
+    showNote(data.person ? `You were still busy rating <b>${esc(data.person)}</b>. Your numbers are kept.` : 'You have an unfinished rating. Your numbers are kept.', true);
   }
 
   go(0);
