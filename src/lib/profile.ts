@@ -99,7 +99,7 @@ function body(world: World, p: PersonStats): string {
     })
     .join('');
   return `
-    <div class="me-card">${cardHTML(avgCard({ ...p, avg: a.avg }), { large: true, meta: `OVR ${overall(a.avg)} · ${a.basis === 'others' ? 'how others see you' : 'your own rating'}` })}</div>
+    <div class="me-card">${cardHTML(avgCard({ ...p, avg: a.avg }), { large: true, meta: a.basis === 'others' ? 'How others see you' : 'Your own rating' })}</div>
     ${facts}
     <p class="me-note">${basisNote}</p>
 
