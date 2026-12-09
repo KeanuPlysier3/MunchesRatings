@@ -17,14 +17,18 @@ Think of the site as a restaurant:
 4. **Changing your order** = the person who wrote a stat sheet sees **Edit my stats** on it.
    → `src/pages/player.astro` → `create/?edit=…`, `updatePlayer` in `src/lib/api.ts`
 5. **The kitchen tickets** = everything is saved as a GitHub issue: 🏀 stat sheets, 👤 added players, ⚔️ 1v1 games.
-   → `src/lib/model.ts` (`buildIssue`, `buildPersonIssue`, `buildGameIssue`), `src/lib/api.ts` (`fetchAll`)
+   → `src/lib/model.ts` (`buildIssue`, `buildPersonIssue`, `buildGameIssue`, `buildStatLineIssue`), `src/lib/api.ts` (`fetchAll`). Also 📊 game stats.
 6. **The Stats tab** = every stat sheet ever made; tap a name to see only that person's ratings.
    → `src/pages/index.astro`
 7. **The Rankings tab** = for each real player, all stat sheets about them are averaged. Top 3 on a podium, the rest below.
    → `src/lib/people.ts` (`buildWorld`, `ranked`), `src/pages/rankings.astro`
 8. **A player's page** = their average card, average octagons, 1v1 record and every stat sheet about them.
    → `src/pages/person.astro`, `src/lib/octagons.ts`
-9. **The 1v1 tab** = log who played who and who won. The ladder uses Elo (like chess): everyone starts at 1000, beating someone ranked higher gives more points.
+9. **Your profile** = tap your name at the top right. A sheet slides up with your average, best stats, what to work on (one tip per attribute), how you rate yourself vs how others see you, who rated you, and **My games**: log minutes, points, plus-minus and the final score of games you played.
+   → `src/lib/profile.ts`, `src/lib/tips.ts`, game stats in `src/lib/model.ts` (`buildStatLineIssue`, `boxAverages`)
+10. **Rankings switch** = rank by **Ratings** (averaged stat sheets) or **Game stats** (points, plus-minus, minutes or win % per game).
+   → `src/pages/rankings.astro`, `statLeaders` in `src/lib/people.ts`
+11. **The 1v1 tab** = log who played who and who won. The ladder uses Elo (like chess): everyone starts at 1000, beating someone ranked higher gives more points.
    → `src/pages/1v1.astro`, `src/lib/elo.ts`
 
 ### Ratings
