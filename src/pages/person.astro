@@ -10,7 +10,8 @@ import Layout from '../layouts/Layout.astro';
 <script>
   import { fetchAll } from '../lib/api.ts';
   import { cardHTML, esc } from '../lib/card.ts';
-  import { href } from '../lib/config.ts';
+  import { getCreator, href } from '../lib/config.ts';
+  import { sameName } from '../lib/model.ts';
   import { avgCard, buildWorld, ranked, type PersonStats, type World } from '../lib/people.ts';
   import { renderOctagons } from '../lib/octagons.ts';
 
@@ -27,6 +28,13 @@ import Layout from '../layouts/Layout.astro';
     document.title = `${me.person.name} · Munches Ratings`;
     const rank = ranked(world).findIndex((p) => p.person.id === me.person.id) + 1;
     const rateHref = href(`create/?person=${encodeURIComponent(me.person.name)}`);
+    // already rated this person yourself? then edit that sheet instead of making a second one
+    const mySheet = me.sheets.find((s) => sameName(s.creator, getCreator()));
+    const PENCIL =
+      '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>'; // Lucide "pencil"
+    const actionBtn = mySheet
+      ? `<a class="btn btn-ink rate-btn" href="${href(`create/?edit=${mySheet.id}`)}">${PENCIL}Edit my stats</a>`
+      : `<a class="btn btn-ink rate-btn" href="${rateHref}">Rate ${esc(me.person.name)} yourself</a>`;
     const e = me.elo;
     const options = ranked(world)
       .filter((p) => p.person.id !== me.person.id)
@@ -51,7 +59,7 @@ import Layout from '../layouts/Layout.astro';
             me.avg
               ? `<label class="compare"><span>Compare with</span><select id="cmp"><option value="">Nobody</option>${options}</select></label>
                  ${other ? `<div class="legend"><span class="l-a">${esc(me.person.name)}</span><span class="l-b">${esc(other.person.name)}</span></div>` : ''}
-                 <a class="btn btn-ink rate-btn" href="${rateHref}">Rate ${esc(me.person.name)} yourself</a>`
+                 ${actionBtn}`
               : ''
           }
         </div>
@@ -84,6 +92,7 @@ import Layout from '../layouts/Layout.astro';
         return;
       }
       me = found;
+      window.addEventListener('creator-change', () => render());
       const vs = world.byId(params.get('vs') || '');
       other = vs?.avg ? vs : null;
       render();

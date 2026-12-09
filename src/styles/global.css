@@ -387,3 +387,4 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 
 .progress { align-items: center; }
 .progress-actions { display: flex; align-items: center; gap: 14px; }
+.rate-btn .icon { width: 18px; height: 18px; }
