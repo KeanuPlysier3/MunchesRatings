@@ -180,7 +180,7 @@ function gamesSection(p: PersonStats): string {
     : '';
   const form = `<form class="panel g-form" id="g-form" hidden autocomplete="off">
       <label class="field">Date<input type="date" id="g-date" value="${today()}" max="${today()}" /></label>
-      <label class="field">Opponent <span class="opt">(optional)</span><input id="g-opp" maxlength="30" placeholder="e.g. Lions" /></label>
+      <label class="field"><span class="lbl">Opponent <span class="opt">(optional)</span></span><input id="g-opp" maxlength="30" placeholder="e.g. Lions" /></label>
       <div class="g-two">
         <label class="field">Minutes<input id="g-min" type="number" inputmode="numeric" min="0" max="60" placeholder="0" /></label>
         <label class="field">Points<input id="g-pts" type="number" inputmode="numeric" min="0" max="200" placeholder="0" /></label>
