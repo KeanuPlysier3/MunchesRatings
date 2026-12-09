@@ -5,7 +5,10 @@ import Layout from '../layouts/Layout.astro';
 <Layout title="Rate a player" active="create" hideNav>
   <div class="progress">
     <span id="step-count">Step 1/9</span>
-    <button type="button" class="link" id="reset">Start over</button>
+    <span class="progress-actions">
+      <button type="button" class="link" id="reset">Start over</button>
+      <button type="button" class="btn btn-sm btn-lime" id="quick-save" hidden>Save now</button>
+    </span>
   </div>
 
   <!-- step 0: player info -->
@@ -399,6 +402,12 @@ import Layout from '../layouts/Layout.astro';
   if (editId) {
     $('info-title').innerHTML = 'Edit <span class="tag">stats</span>';
     $('reset').textContent = 'Undo changes';
+    $('quick-save').hidden = false;
+    $('quick-save').addEventListener('click', () => {
+      if (step === 0) readInfo();
+      if (!infoValid()) return go(0);
+      submit();
+    });
     fCreator.readOnly = true;
     $('step-info').classList.add('loading');
     fetchPlayer(editId)
