@@ -406,6 +406,7 @@ import Layout from '../layouts/Layout.astro';
     $('quick-save').addEventListener('click', () => {
       if (step === 0) readInfo();
       if (!infoValid()) return go(0);
+      go(LAST); // show the review (and any error message) while saving
       submit();
     });
     fCreator.readOnly = true;
