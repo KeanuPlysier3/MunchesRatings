@@ -110,6 +110,8 @@ assert.ok(Math.abs(lb.reduce((s, r) => s + r.elo, 0) - START * 3) <= 1); // poin
   const { buildWorld } = await import('../src/lib/people.ts');
   const { TIPS } = await import('../src/lib/tips.ts');
   for (const c of CATEGORIES) for (const a of c.attributes) assert.ok(TIPS[`${c.key}:${a}`], `tip for ${c.key}:${a}`);
+  const { INFO } = await import('../src/lib/info.ts');
+  for (const c of CATEGORIES) for (const a of c.attributes) assert.ok(INFO[`${c.key}:${a}`], `explanation for ${c.key}:${a}`);
   const mk = (id: number, creator: string, fill: number, shoot3: number) => {
     const r = emptyRatings();
     for (const c of CATEGORIES) r[c.key] = c.attributes.map(() => fill);

@@ -87,6 +87,10 @@ import Layout from '../layouts/Layout.astro';
   import { categoryAverage, categoryRating, clamp, emptyRatings, sameName, sanitize, type PlayerData } from '../lib/model.ts';
   import { fileToPhoto } from '../lib/photo.ts';
   import { icon } from '../lib/icons.ts';
+  import { INFO } from '../lib/info.ts';
+  // Lucide "info" icon
+  const INFO_ICON =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
   import { radarSVG } from '../lib/radar.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -287,11 +291,12 @@ import Layout from '../layouts/Layout.astro';
     $('cat-count').textContent = `Octagon ${step} of ${CATEGORIES.length}`;
     $('sliders').innerHTML = c.attributes
       .map(
-        (a, i) => `<label class="slider" data-i="${i}">
-          <span class="s-name">${esc(a)}</span>
+        (a, i) => `<div class="slider" data-i="${i}">
+          <span class="s-name">${esc(a)}<button type="button" class="info-btn" data-info="${i}" aria-label="What is ${esc(a)}?" aria-expanded="false">${INFO_ICON}</button></span>
           <output>${data.ratings[c.key][i]}</output>
+          <p class="s-info" id="info-${i}" hidden>${esc(INFO[`${c.key}:${a}`] || '')}</p>
           <input type="range" min="${MIN}" max="${MAX}" step="1" value="${data.ratings[c.key][i]}" data-i="${i}" aria-label="${esc(a)}" />
-        </label>`,
+        </div>`,
       )
       .join('');
     paintSliders();
@@ -305,7 +310,7 @@ import Layout from '../layouts/Layout.astro';
   function setValue(i: number, v: number) {
     const c = cat();
     data.ratings[c.key][i] = clamp(v);
-    const row = $('sliders').querySelector(`label[data-i="${i}"]`)!;
+    const row = $('sliders').querySelector(`.slider[data-i="${i}"]`)!;
     (row.querySelector('input') as HTMLInputElement).value = String(data.ratings[c.key][i]);
     row.querySelector('output')!.textContent = String(data.ratings[c.key][i]);
     paintSliders();
@@ -317,6 +322,14 @@ import Layout from '../layouts/Layout.astro';
     if (t.type !== 'range') return;
     active = Number(t.dataset.i);
     setValue(active, Number(t.value));
+  });
+  $('sliders').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('.info-btn') as HTMLButtonElement | null;
+    if (!b) return;
+    const p = $(`info-${b.dataset.info}`);
+    p.hidden = !p.hidden;
+    b.setAttribute('aria-expanded', String(!p.hidden));
+    b.classList.toggle('on', !p.hidden);
   });
   $('sliders').addEventListener('change', () => {
     active = -1;

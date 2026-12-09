@@ -70,6 +70,11 @@ function whoAmI(world: World): PersonStats | undefined {
 // ---------- rendering ----------
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
+/** One section of the profile: heading, a short line of explanation, content. */
+function section(id: string, title: string, sub: string, content: string): string {
+  return `<section class="me-sec" id="${id}"><h3 class="me-h">${title}</h3>${sub ? `<p class="me-sub">${sub}</p>` : ''}${content}</section>`;
+}
+
 function body(world: World, p: PersonStats): string {
   const me = getCreator();
   const a = analyse(p, me);
@@ -80,16 +85,50 @@ function body(world: World, p: PersonStats): string {
       <div class="fact orange"><b>${e ? e.elo : '–'}</b><span>1v1 Elo</span></div>
       <div class="fact purple"><b>${e ? `${e.wins}–${e.losses}` : '0–0'}</b><span>1v1 W–L</span></div>
     </div>`;
+
   if (!a) {
-    return `${facts}<div class="empty"><b>Nobody has rated you yet.</b><span>Ask a friend to rate you, or rate yourself first.</span>
-      <a class="btn btn-lime" href="${href(`create/?person=${encodeURIComponent(p.person.name)}`)}">Rate yourself</a></div>${gamesSection(p)}`;
+    return `<div class="me-hero">${facts}</div>
+      <div class="empty"><b>Nobody has rated you yet.</b><span>Ask a friend to rate you, or rate yourself first.</span>
+      <a class="btn btn-lime" href="${href(`create/?person=${encodeURIComponent(p.person.name)}`)}">Rate yourself</a></div>
+      ${gamesSection(p)}`;
   }
-  const chip = (s: AttrScore) => `<li data-color="${s.cat.color}"><b>${fmt(s.value)}</b><span>${esc(s.attr)}<small>${esc(s.cat.name)}</small></span></li>`;
+
   const basisNote =
     a.basis === 'others'
-      ? `Based on ${a.fromOthers.length} rating${a.fromOthers.length > 1 ? 's' : ''} by other people.`
-      : 'Only you rated yourself so far, so this is based on your own rating.';
-  const raters = p.sheets
+      ? `Based on ${a.fromOthers.length} rating${a.fromOthers.length > 1 ? 's' : ''} by other people`
+      : 'Only you rated yourself so far';
+
+  const best = `<ul class="best">${a.best
+    .map(
+      (s, i) => `<li data-color="${s.cat.color}">
+        <span class="best-n">${i + 1}</span>
+        <span class="best-name"><b>${esc(s.attr)}</b><small>${esc(s.cat.name)}</small></span>
+        <span class="best-val">${fmt(s.value)}</span></li>`,
+    )
+    .join('')}</ul>`;
+
+  const work = `<ol class="tips">${a.worst
+    .map(
+      (s) => `<li><div class="tip-head"><span><b>${esc(s.attr)}</b><small>${esc(s.cat.name)}</small></span><span class="tip-val">${fmt(s.value)}</span></div>
+        <p>${esc(TIPS[`${s.cat.key}:${s.attr}`] || 'Practise this a bit more.')}</p></li>`,
+    )
+    .join('')}</ol>`;
+
+  const gaps = a.gaps.length
+    ? section(
+        'me-gaps',
+        'You <span class="tag tag-purple">vs</span> them',
+        'Where your own rating differs most from what others think.',
+        `<ul class="gaps">${a.gaps
+          .map(
+            (g) => `<li><b>${esc(g.attr)}</b><span>You say <i>${fmt(g.self)}</i>, they say <i>${fmt(g.value)}</i></span>
+              <em class="${g.self > g.value ? 'up' : 'down'}">${g.self > g.value ? 'You rate yourself higher' : 'You undersell yourself'}</em></li>`,
+          )
+          .join('')}</ul>`,
+      )
+    : '';
+
+  const raters = `<ul class="rows">${p.sheets
     .map((s) => {
       const date = new Date(s.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
       const nick = !sameName(s.name, p.person.name) ? ` · called you “${esc(s.name)}”` : '';
@@ -97,39 +136,19 @@ function body(world: World, p: PersonStats): string {
         <span class="row-main"><b>${esc(s.creator)}${sameName(s.creator, me) ? ' (you)' : ''}</b><small>${date}${nick}</small></span>
         <span class="ovr-pill">${overall(s.ratings)}</span></a></li>`;
     })
-    .join('');
+    .join('')}</ul>`;
+
   return `
-    <div class="me-card">${cardHTML(avgCard({ ...p, avg: a.avg }), { large: true, meta: a.basis === 'others' ? 'How others see you' : 'Your own rating' })}</div>
-    ${facts}
-    <p class="me-note">${basisNote}</p>
+    <div class="me-hero">
+      <div class="me-card">${cardHTML(avgCard({ ...p, avg: a.avg }), { large: true, meta: a.basis === 'others' ? 'How others see you' : 'Your own rating' })}</div>
+      <p class="me-sub center">${basisNote}</p>
+      ${facts}
+    </div>
+    ${section('me-best', 'Your <span class="tag">best</span> stats', 'Your 5 highest attributes.', best)}
+    ${section('me-work', 'Work <span class="tag tag-orange">on</span> this', 'Your 3 lowest attributes, with something to practise.', work)}
+    ${gaps}
     ${gamesSection(p)}
-
-    <h3 class="me-h">Your <span class="tag">best</span> stats</h3>
-    <ul class="attr-chips">${a.best.map(chip).join('')}</ul>
-
-    <h3 class="me-h">Work <span class="tag tag-orange">on</span> this</h3>
-    <ol class="tips">${a.worst
-      .map(
-        (s) => `<li><div class="tip-head"><b>${esc(s.attr)}</b><span class="tip-val">${fmt(s.value)}</span></div>
-          <small>${esc(s.cat.name)}</small><p>${esc(TIPS[`${s.cat.key}:${s.attr}`] || 'Practise this a bit more.')}</p></li>`,
-      )
-      .join('')}</ol>
-
-    ${
-      a.gaps.length
-        ? `<h3 class="me-h">You <span class="tag tag-purple">vs</span> them</h3>
-           <p class="me-note">Where your own rating differs most from what others think.</p>
-           <ul class="gaps">${a.gaps
-             .map(
-               (g) => `<li><b>${esc(g.attr)}</b><span>You say <i>${fmt(g.self)}</i>, they say <i>${fmt(g.value)}</i></span>
-                 <em class="${g.self > g.value ? 'up' : 'down'}">${g.self > g.value ? 'You rate yourself higher' : 'You undersell yourself'}</em></li>`,
-             )
-             .join('')}</ul>`
-        : ''
-    }
-
-    <h3 class="me-h">Rated <span class="tag">by</span></h3>
-    <ul class="rows">${raters}</ul>
+    ${section('me-raters', 'Rated <span class="tag">by</span>', `${p.sheets.length} stat sheet${p.sheets.length > 1 ? 's' : ''} about you.`, raters)}
     <a class="btn btn-line full" href="${href(`person/?id=${encodeURIComponent(p.person.id)}`)}">Open my player page</a>`;
 }
 
@@ -153,34 +172,39 @@ export function gameItem(l: StatLine, canRemove: boolean): string {
 function gamesSection(p: PersonStats): string {
   const b = p.box;
   const me = getCreator();
-  return `<h3 class="me-h" id="my-games">My <span class="tag tag-purple">games</span></h3>
-    ${
-      b
-        ? `<div class="box-avgs">
-            <div><b>${b.ppg}</b><span>PTS</span></div><div><b>${b.mpg}</b><span>MIN</span></div>
-            <div><b>${signed(b.pm)}</b><span>+/-</span></div><div><b>${b.wins}–${b.losses}</b><span>W–L</span></div>
-          </div>
-          <p class="me-note">Averages over ${b.games} game${b.games > 1 ? 's' : ''}.</p>`
-        : '<p class="me-note">No games logged yet. Add your first one!</p>'
-    }
-    <button type="button" class="btn btn-lime full" id="g-open">+ Add a game</button>
-    <form class="panel g-form" id="g-form" hidden autocomplete="off">
-      <div class="g-grid">
-        <label class="field">Date<input type="date" id="g-date" value="${today()}" max="${today()}" /></label>
-        <label class="field">Opponent <span class="opt">(optional)</span><input id="g-opp" maxlength="30" placeholder="e.g. Lions" /></label>
+  const avgs = b
+    ? `<div class="box-avgs">
+        <div><b>${b.ppg}</b><span>PTS</span></div><div><b>${b.mpg}</b><span>MIN</span></div>
+        <div><b>${signed(b.pm)}</b><span>+/-</span></div><div><b>${b.wins}–${b.losses}</b><span>W–L</span></div>
+      </div>`
+    : '';
+  const form = `<form class="panel g-form" id="g-form" hidden autocomplete="off">
+      <label class="field">Date<input type="date" id="g-date" value="${today()}" max="${today()}" /></label>
+      <label class="field">Opponent <span class="opt">(optional)</span><input id="g-opp" maxlength="30" placeholder="e.g. Lions" /></label>
+      <div class="g-two">
         <label class="field">Minutes<input id="g-min" type="number" inputmode="numeric" min="0" max="60" placeholder="0" /></label>
         <label class="field">Points<input id="g-pts" type="number" inputmode="numeric" min="0" max="200" placeholder="0" /></label>
-        <div class="field">Plus-minus
-          <div class="pm"><button type="button" id="g-sign" data-sign="+" aria-label="Plus or minus">+</button><input id="g-pm" type="number" inputmode="numeric" min="0" max="150" placeholder="0" aria-label="Plus-minus" /></div>
-        </div>
-        <div class="field">Final score
-          <div class="fs"><input id="g-us" type="number" inputmode="numeric" min="0" placeholder="Us" aria-label="Your team's score" /><span>–</span><input id="g-them" type="number" inputmode="numeric" min="0" placeholder="Them" aria-label="Their score" /></div>
+      </div>
+      <div class="field">Plus-minus
+        <div class="pm"><button type="button" id="g-sign" data-sign="+" aria-label="Switch between plus and minus">+</button><input id="g-pm" type="number" inputmode="numeric" min="0" max="150" placeholder="0" aria-label="Plus-minus" /></div>
+      </div>
+      <div class="field">Final score
+        <div class="fs">
+          <label><span>Your team</span><input id="g-us" type="number" inputmode="numeric" min="0" placeholder="0" /></label>
+          <span class="fs-dash">–</span>
+          <label><span>Them</span><input id="g-them" type="number" inputmode="numeric" min="0" placeholder="0" /></label>
         </div>
       </div>
       <button class="btn btn-lime full" type="submit" id="g-save">Save game</button>
       <p class="form-msg" id="g-msg" hidden></p>
-    </form>
-    ${p.lines.length ? `<ul class="glog">${p.lines.map((l) => gameItem(l, sameName(l.loggedBy, me))).join('')}</ul>` : ''}`;
+    </form>`;
+  return section(
+    'my-games',
+    'My <span class="tag tag-purple">games</span>',
+    b ? `Averages over ${b.games} game${b.games > 1 ? 's' : ''}.` : 'Log the games you played: points, minutes, plus-minus and the final score.',
+    `${avgs}<button type="button" class="btn btn-ink full" id="g-open">+ Add a game</button>${form}
+     ${p.lines.length ? `<ul class="glog">${p.lines.map((l) => gameItem(l, sameName(l.loggedBy, me))).join('')}</ul>` : ''}`,
+  );
 }
 
 /** Hooks up the "Add a game" form and the remove links. `refresh` reloads everything. */
@@ -190,7 +214,8 @@ function wireGames(root: HTMLElement, p: PersonStats, refresh: () => Promise<voi
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
   root.querySelector('#g-open')!.addEventListener('click', () => {
     form.hidden = !form.hidden;
-    if (!form.hidden) $<HTMLInputElement>('#g-min').focus();
+    (root.querySelector('#g-open') as HTMLElement).textContent = form.hidden ? '+ Add a game' : 'Cancel';
+    if (!form.hidden) form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   const sign = $<HTMLButtonElement>('#g-sign');
   sign.addEventListener('click', () => {

@@ -477,3 +477,72 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 .rank-by button { min-height: 42px; border: 0; border-radius: 12px; background: transparent; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 15px; letter-spacing: -.01em; color: var(--muted); }
 .rank-by button[aria-selected='true'] { background: var(--ink); color: var(--lime); }
 .rank-note { margin: 0 0 6px; text-align: center; color: var(--muted); font-weight: 600; font-size: 13px; }
+
+/* =========================================================
+   Breathing room pass: rankings, profile, game form, ⓘ
+   ========================================================= */
+
+/* rankings: space around the switch */
+.page-title { margin-bottom: 22px; }
+.rank-by { margin: 0 0 14px; }
+.rank-note { margin: 0 0 28px; }
+
+/* profile: clear sections with space between them */
+.sheet-full .me-panel { padding: 12px 22px calc(32px + var(--safe-b)); }
+.me-top { margin: 0 -22px 8px; padding: 8px 22px 14px; }
+.me-hero { padding-bottom: 8px; }
+.me-hero .me-card { margin: 8px 0 12px; }
+.me-hero .facts { margin: 18px 0 0; }
+.me-sub { color: var(--muted); font-weight: 600; font-size: 14px; margin: -6px 0 16px; }
+.me-sub.center { text-align: center; margin: 0; }
+.me-sec { margin-top: 40px; padding-top: 32px; border-top: 1.5px solid #e4dccb; }
+.me-sec .me-h { margin: 0 0 14px; font-size: 26px; }
+.me-sec .rows { margin-top: 0; }
+.me-body > .btn.full { margin-top: 32px; }
+.me-switch { margin-top: 28px; }
+
+/* best stats: one calm list instead of five big colour blocks */
+.best { list-style: none; margin: 0; padding: 4px 16px; background: var(--white); border-radius: 20px; }
+.best li { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.best li + li { border-top: 1px solid #efe8da; }
+.best-n { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--lime); font-weight: 800; font-size: 13px; }
+.best li[data-color='orange'] .best-n { background: var(--orange); }
+.best li[data-color='purple'] .best-n { background: var(--purple); color: var(--white); }
+.best-name { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+.best-name b { font-weight: 800; font-size: 16px; }
+.best-name small { color: var(--muted); font-weight: 600; font-size: 12px; }
+.best-val { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 24px; letter-spacing: -.03em; }
+
+/* work on this */
+.tips { gap: 12px; }
+.tips li { padding: 16px 18px; }
+.tip-head { align-items: flex-start; }
+.tip-head > span:first-child { display: grid; gap: 2px; }
+.tip-head small { color: var(--muted); font-weight: 600; font-size: 12px; }
+.tips p { margin-top: 10px; line-height: 1.45; }
+
+/* add a game: one field per row on a phone, roomy inputs */
+.me-sec .box-avgs { margin-bottom: 14px; }
+.me-sec #g-open { margin-top: 0; }
+.g-form { display: grid; gap: 18px; margin-top: 14px; padding: 20px 18px; }
+.g-form .field { gap: 8px; }
+.g-form .field input { width: 100%; min-width: 0; background: var(--cream); font-size: 17px; }
+.g-form input[type='date'] { -webkit-appearance: none; appearance: none; display: flex; align-items: center; min-height: 52px; padding: 0 14px; }
+.g-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pm { gap: 10px; }
+.pm button { width: 56px; min-height: 52px; }
+.fs { align-items: flex-end; gap: 10px; }
+.fs label { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.fs label span { color: var(--muted); font-weight: 600; font-size: 12px; }
+.fs input { width: 100%; text-align: center; }
+.fs-dash { padding-bottom: 14px; font-weight: 800; }
+.g-form .btn.full { margin-top: 4px; }
+.g-form .form-msg { margin: 0; }
+.glog { margin-top: 18px; }
+
+/* ⓘ next to every stat while rating */
+.s-name { display: inline-flex; align-items: center; gap: 6px; }
+.info-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; margin: -6px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+.info-btn .icon { width: 18px; height: 18px; }
+.info-btn.on { background: var(--ink); color: var(--lime); }
+.s-info { grid-column: 1 / -1; margin: 6px 0 2px; padding: 10px 12px; background: var(--cream); border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.4; }
