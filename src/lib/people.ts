@@ -2,8 +2,8 @@
 import type { AllData } from './api.ts';
 import { esc, initials } from './card.ts';
 import { leaderboard, type EloRow } from './elo.ts';
-import { averageRatings, overall, tier, type Player, type PlayerData, type Ratings } from './model.ts';
-import { buildRoster, personIdOf, type Person } from './roster.ts';
+import { averageRatings, boxAverages, overall, tier, type BoxAverages, type Player, type PlayerData, type Ratings, type StatLine } from './model.ts';
+import { buildRoster, personIdOf, slug, type Person } from './roster.ts';
 
 export interface PersonStats {
   person: Person;
@@ -14,6 +14,8 @@ export interface PersonStats {
   position: string; // most used position
   raters: string[];
   elo: EloRow | null;
+  lines: StatLine[]; // games played, newest first
+  box: BoxAverages | null;
 }
 
 export interface World {
@@ -25,7 +27,8 @@ export interface World {
 }
 
 export function buildWorld(data: AllData): World {
-  const roster = buildRoster(data.sheets, data.people, data.games);
+  const lines = data.lines || [];
+  const roster = buildRoster(data.sheets, data.people, data.games, lines.map((l) => l.person));
   const nameOf = (id: string, fallback: string) => roster.find((p) => p.id === id)?.name ?? fallback;
   const board = leaderboard(data.games, nameOf);
   const groups = new Map<string, Player[]>();
@@ -54,6 +57,12 @@ export function buildWorld(data: AllData): World {
       position,
       raters: [...new Set(sheets.map((s) => s.creator))],
       elo: board.find((r) => r.id === person.id) || null,
+      ...(() => {
+        const mine = lines
+          .filter((l) => slug(l.person) === person.id)
+          .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+        return { lines: mine, box: boxAverages(mine) };
+      })(),
     };
   });
   return { roster, people, board, unlinked, byId: (id) => people.find((p) => p.person.id === id) };
@@ -62,6 +71,32 @@ export function buildWorld(data: AllData): World {
 /** Rated people, best first. */
 export function ranked(world: World): PersonStats[] {
   return world.people.filter((p) => p.ovr !== null).sort((a, b) => b.ovr! - a.ovr! || b.sheets.length - a.sheets.length);
+}
+
+export type StatMetric = 'ppg' | 'pm' | 'mpg' | 'win';
+export const METRICS: { key: StatMetric; label: string; short: string }[] = [
+  { key: 'ppg', label: 'Points per game', short: 'PTS' },
+  { key: 'pm', label: 'Plus-minus per game', short: '+/-' },
+  { key: 'mpg', label: 'Minutes per game', short: 'MIN' },
+  { key: 'win', label: 'Win %', short: 'WIN%' },
+];
+
+export function metricValue(b: BoxAverages, m: StatMetric): number {
+  return m === 'ppg' ? b.ppg : m === 'pm' ? b.pm : m === 'mpg' ? b.mpg : b.winPct;
+}
+
+export function formatMetric(b: BoxAverages, m: StatMetric): string {
+  const v = metricValue(b, m);
+  if (m === 'win') return `${v}%`;
+  if (m === 'pm') return `${v > 0 ? '+' : ''}${v}`;
+  return String(v);
+}
+
+/** People with at least one game, best first for the chosen stat. */
+export function statLeaders(world: World, m: StatMetric): PersonStats[] {
+  return world.people
+    .filter((p) => p.box)
+    .sort((a, b) => metricValue(b.box!, m) - metricValue(a.box!, m) || b.box!.games - a.box!.games);
 }
 
 /** A PlayerData for the average card of a person. */

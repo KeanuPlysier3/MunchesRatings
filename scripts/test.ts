@@ -124,4 +124,26 @@ assert.ok(Math.abs(lb.reduce((s, r) => s + r.elo, 0) - START * 3) <= 1); // poin
   assert.equal(res.gaps[0].attr, 'Three-Point'); // you say 19, they say 7
 }
 
+// game stat lines
+{
+  const { buildStatLineIssue, parseStatLineIssue, statLineError, boxAverages } = await import('../src/lib/model.ts');
+  const { buildWorld, statLeaders, formatMetric } = await import('../src/lib/people.ts');
+  const line = { person: 'Keanu', loggedBy: 'Keanu', date: '2026-12-08', opponent: 'Lions', minutes: 24, points: 12, plusMinus: 6, us: 54, them: 48 };
+  assert.equal(statLineError(line), null);
+  assert.ok(statLineError({ ...line, us: 50, them: 50 }));
+  assert.ok(statLineError({ ...line, minutes: 99 }));
+  const issue = buildStatLineIssue(line);
+  assert.ok(issue.title.includes('W 54-48'));
+  const parsed = parseStatLineIssue({ number: 20, body: issue.body, created_at: 'x' })!;
+  assert.equal(parsed.points, 12);
+  assert.equal(parseIssue({ body: issue.body }), null); // not a stat sheet
+  assert.equal(parseStatLineIssue({ number: 21, body: buildStatLineIssue({ ...line, points: -3 }).body }), null);
+  const two = [parsed, { ...parsed, id: 22, points: 20, minutes: 30, plusMinus: -4, us: 40, them: 50 }];
+  const box = boxAverages(two)!;
+  assert.deepEqual([box.games, box.ppg, box.mpg, box.pm, box.wins, box.losses, box.winPct], [2, 16, 27, 1, 1, 1, 50]);
+  const w = buildWorld({ sheets: [], people: [], games: [], lines: [...two, { ...parsed, id: 23, person: 'Zeno', points: 30 }] } as any);
+  assert.equal(statLeaders(w, 'ppg')[0].person.name, 'Zeno'); // new names show up too
+  assert.equal(formatMetric(w.byId('keanu')!.box!, 'pm'), '+1');
+}
+
 console.log('All tests passed ✔');

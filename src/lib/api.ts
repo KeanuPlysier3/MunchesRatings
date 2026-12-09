@@ -5,13 +5,16 @@ import {
   buildGameIssue,
   buildIssue,
   buildPersonIssue,
+  buildStatLineIssue,
   parseGameIssue,
+  parseStatLineIssue,
   parseIssue,
   parsePersonIssue,
   type Game,
   type PersonEntry,
   type Player,
   type PlayerData,
+  type StatLine,
 } from './model.ts';
 
 const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
@@ -22,6 +25,7 @@ export interface AllData {
   sheets: Player[];
   people: PersonEntry[];
   games: Game[];
+  lines: StatLine[]; // game stats (points, minutes, …)
 }
 
 function headers(json = false): Record<string, string> {
@@ -54,10 +58,10 @@ export async function fetchAll(force = false): Promise<AllData> {
   if (!force) {
     try {
       const c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-      if (c && Date.now() - c.t < CACHE_MS) return c.data;
+      if (c && Date.now() - c.t < CACHE_MS && c.data.lines) return c.data;
     } catch {}
   }
-  const data: AllData = { sheets: [], people: [], games: [] };
+  const data: AllData = { sheets: [], people: [], games: [], lines: [] };
   for (let page = 1; page <= 10; page++) {
     // no-cache: GitHub lets browsers reuse this list for 60 s, which hides brand-new entries
     const res = await fetch(`${API}/issues?state=open&per_page=100&page=${page}&sort=created&direction=desc`, {
@@ -78,7 +82,12 @@ export async function fetchAll(force = false): Promise<AllData> {
         continue;
       }
       const game = parseGameIssue(i);
-      if (game) data.games.push(game);
+      if (game) {
+        data.games.push(game);
+        continue;
+      }
+      const line = parseStatLineIssue(i);
+      if (line) data.lines.push(line);
     }
     if (issues.length < 100) break;
   }
@@ -143,6 +152,18 @@ export function createPerson(name: string, addedBy: string): Promise<CreateResul
 
 export function createGame(g: Omit<Game, 'id' | 'playedAt'>): Promise<CreateResult> {
   return createIssue(buildGameIssue(g));
+}
+
+export function createStatLine(s: Omit<StatLine, 'id' | 'createdAt'>): Promise<CreateResult> {
+  return createIssue(buildStatLineIssue(s));
+}
+
+/** Remove something you logged (closes its issue, so it disappears from the site). */
+export async function removeEntry(id: number): Promise<void> {
+  if (!TOKEN) throw new Error('Removing needs the site token.');
+  const res = await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: headers(true), body: JSON.stringify({ state: 'closed' }) });
+  if (!res.ok) throw await explain(res);
+  clearCache();
 }
 
 export const hasToken = (): boolean => Boolean(TOKEN);

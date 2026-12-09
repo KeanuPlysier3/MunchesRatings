@@ -234,3 +234,97 @@ export function parseGameIssue(issue: any): Game | null {
   if (!a || !b || sameName(a, b) || !(sameName(winner, a) || sameName(winner, b))) return null;
   return { id: issue.number, a, b, winner, score: cleanText(d.score, 12), loggedBy: cleanText(d.loggedBy, 30), playedAt: issue.created_at };
 }
+
+// ---------- game stats (box score of a real game you played) ----------
+
+export const STATLINE_MARKER = '<!-- munches:statline:v1 -->';
+
+export interface StatLine {
+  id: number;
+  person: string; // who played
+  loggedBy: string;
+  date: string; // yyyy-mm-dd
+  opponent: string;
+  minutes: number;
+  points: number;
+  plusMinus: number;
+  us: number; // final score: your team
+  them: number; // final score: the other team
+  createdAt: string;
+}
+
+const int = (v: unknown, min: number, max: number): number | null => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
+};
+
+/** Checks a stat line; returns an error message or null when it's fine. */
+export function statLineError(s: Partial<StatLine>): string | null {
+  if (!s.person) return 'Pick who played.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date || '')) return 'Pick the date of the game.';
+  if (int(s.minutes, 0, 60) === null) return 'Minutes must be between 0 and 60.';
+  if (int(s.points, 0, 200) === null) return 'Points must be between 0 and 200.';
+  if (int(s.plusMinus, -150, 150) === null) return 'Plus-minus must be a whole number, like 6 or -4.';
+  if (int(s.us, 0, 300) === null || int(s.them, 0, 300) === null) return 'Fill in the final score of both teams.';
+  if (s.us === s.them) return 'The final score can\'t be a draw in basketball.';
+  return null;
+}
+
+export function buildStatLineIssue(s: Omit<StatLine, 'id' | 'createdAt'>): { title: string; body: string } {
+  const result = s.us > s.them ? 'W' : 'L';
+  const vs = s.opponent ? ` vs ${s.opponent}` : '';
+  return {
+    title: `📊 ${s.person}${vs} — ${s.points} pts (${result} ${s.us}-${s.them})`,
+    body: block(
+      STATLINE_MARKER,
+      `**${s.person}**${vs} on ${s.date}: ${s.points} pts, ${s.minutes} min, ${s.plusMinus > 0 ? '+' : ''}${s.plusMinus} · ${result} ${s.us}-${s.them} · logged by **${s.loggedBy}**`,
+      s,
+    ),
+  };
+}
+
+export function parseStatLineIssue(issue: any): StatLine | null {
+  if (!issue || issue.pull_request || typeof issue.body !== 'string' || !issue.body.includes(STATLINE_MARKER)) return null;
+  const d = jsonBlock(issue.body);
+  if (!d) return null;
+  const s: StatLine = {
+    id: issue.number,
+    person: cleanText(d.person, 30),
+    loggedBy: cleanText(d.loggedBy, 30),
+    date: cleanText(d.date, 10),
+    opponent: cleanText(d.opponent, 30),
+    minutes: int(d.minutes, 0, 60) ?? -1,
+    points: int(d.points, 0, 200) ?? -1,
+    plusMinus: int(d.plusMinus, -150, 150) ?? 999,
+    us: int(d.us, 0, 300) ?? -1,
+    them: int(d.them, 0, 300) ?? -1,
+    createdAt: issue.created_at,
+  };
+  return statLineError(s) ? null : s;
+}
+
+export interface BoxAverages {
+  games: number;
+  ppg: number;
+  mpg: number;
+  pm: number; // average plus-minus
+  wins: number;
+  losses: number;
+  winPct: number; // 0–100
+}
+
+export function boxAverages(lines: StatLine[]): BoxAverages | null {
+  if (!lines.length) return null;
+  const n = lines.length;
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const wins = lines.filter((l) => l.us > l.them).length;
+  return {
+    games: n,
+    ppg: r1(average(lines.map((l) => l.points))),
+    mpg: r1(average(lines.map((l) => l.minutes))),
+    pm: r1(average(lines.map((l) => l.plusMinus))),
+    wins,
+    losses: n - wins,
+    winPct: Math.round((wins / n) * 100),
+  };
+}

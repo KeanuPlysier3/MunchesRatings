@@ -432,3 +432,42 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 .me-body .empty select { margin-top: 6px; }
 .me-switch { text-align: center; margin: 22px 0 0; color: var(--muted); font-weight: 600; font-size: 14px; }
 .me-rename { display: block; margin: 12px auto 0; }
+
+/* ---------- rankings: ratings / game stats switch ---------- */
+.mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 6px 0 14px; background: var(--white); border-radius: 16px; }
+.mode button { min-height: 44px; border: 0; border-radius: 12px; background: transparent; font-weight: 800; font-size: 15px; color: var(--muted); }
+.mode button[aria-selected='true'] { background: var(--ink); color: var(--lime); }
+.metrics { margin-bottom: 14px; }
+.step-unit { font-size: 11px; font-weight: 800; letter-spacing: .06em; margin-top: -2px; opacity: .8; }
+.pstep { gap: 6px; }
+.pstep .step-place { margin-top: auto; }
+
+/* ---------- game stats ---------- */
+.box-avgs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+.box-avgs div { padding: 12px 6px 10px; text-align: center; background: var(--white); border-radius: 16px; line-height: 1; }
+.box-avgs div:first-child { background: var(--lime); }
+.box-avgs b { display: block; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 24px; letter-spacing: -.03em; }
+.box-avgs span { display: block; margin-top: 6px; font-size: 11px; font-weight: 800; letter-spacing: .05em; }
+.g-form { margin-top: 12px; }
+.g-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+.g-grid .field input { background: var(--cream); width: 100%; min-width: 0; }
+.g-grid input[type='date'] { padding: 0 10px; }
+.pm, .fs { display: flex; align-items: center; gap: 6px; }
+.pm button { flex: none; width: 52px; min-height: 52px; border: 0; border-radius: 14px; background: var(--lime); font-family: var(--display); font-weight: 900; font-size: 24px; }
+.pm button.neg { background: var(--orange); }
+.pm input { flex: 1; }
+.fs input { flex: 1; text-align: center; padding: 0 6px; }
+.fs span { font-weight: 800; }
+.g-form .form-msg { margin: 12px 0 0; text-align: center; }
+.glog { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.glog li { padding: 14px 16px; background: var(--white); border-radius: 18px; }
+.gl-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gl-top b { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 26px; letter-spacing: -.03em; line-height: 1; }
+.gl-top b small { font-size: 13px; letter-spacing: .02em; }
+.res { font-weight: 800; font-size: 14px; padding: 4px 10px; border-radius: 10px; }
+.res.w { background: var(--lime); }
+.res.l { background: #f2d5c4; color: #8a3a14; }
+.gl-sub { display: block; color: var(--muted); font-weight: 600; font-size: 13px; margin-top: 4px; }
+.gl-chips { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.gl-chips i { font-style: normal; font-weight: 800; font-size: 12px; padding: 4px 9px; border-radius: 8px; background: var(--cream); }
+.gl-remove { margin-left: auto; font-size: 13px; }

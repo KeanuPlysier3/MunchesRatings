@@ -1,9 +1,9 @@
 // "You" modal: your average, best stats, what to work on, self vs others, who rated you.
 import { CATEGORIES, type Category } from './attributes.ts';
-import { fetchAll } from './api.ts';
+import { createStatLine, fetchAll, hasToken, removeEntry } from './api.ts';
 import { cardHTML, esc } from './card.ts';
 import { askName, getCreator, href } from './config.ts';
-import { averageRatings, overall, sameName, type Player, type Ratings } from './model.ts';
+import { averageRatings, overall, sameName, statLineError, type Player, type Ratings, type StatLine } from './model.ts';
 import { avgCard, buildWorld, ranked, type PersonStats, type World } from './people.ts';
 import { slug } from './roster.ts';
 import { TIPS } from './tips.ts';
@@ -82,7 +82,7 @@ function body(world: World, p: PersonStats): string {
     </div>`;
   if (!a) {
     return `${facts}<div class="empty"><b>Nobody has rated you yet.</b><span>Ask a friend to rate you, or rate yourself first.</span>
-      <a class="btn btn-lime" href="${href(`create/?person=${encodeURIComponent(p.person.name)}`)}">Rate yourself</a></div>`;
+      <a class="btn btn-lime" href="${href(`create/?person=${encodeURIComponent(p.person.name)}`)}">Rate yourself</a></div>${gamesSection(p)}`;
   }
   const chip = (s: AttrScore) => `<li data-color="${s.cat.color}"><b>${fmt(s.value)}</b><span>${esc(s.attr)}<small>${esc(s.cat.name)}</small></span></li>`;
   const basisNote =
@@ -102,6 +102,7 @@ function body(world: World, p: PersonStats): string {
     <div class="me-card">${cardHTML(avgCard({ ...p, avg: a.avg }), { large: true, meta: a.basis === 'others' ? 'How others see you' : 'Your own rating' })}</div>
     ${facts}
     <p class="me-note">${basisNote}</p>
+    ${gamesSection(p)}
 
     <h3 class="me-h">Your <span class="tag">best</span> stats</h3>
     <ul class="attr-chips">${a.best.map(chip).join('')}</ul>
@@ -132,6 +133,118 @@ function body(world: World, p: PersonStats): string {
     <a class="btn btn-line full" href="${href(`person/?id=${encodeURIComponent(p.person.id)}`)}">Open my player page</a>`;
 }
 
+// ---------- my games (points, minutes, +/-, final score) ----------
+
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const signed = (v: number) => `${v > 0 ? '+' : ''}${v}`;
+
+export function gameItem(l: StatLine, canRemove: boolean): string {
+  const won = l.us > l.them;
+  const date = new Date(l.date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return `<li>
+    <div class="gl-top"><b>${l.points} <small>PTS</small></b><span class="res ${won ? 'w' : 'l'}">${won ? 'W' : 'L'} ${l.us}–${l.them}</span></div>
+    <span class="gl-sub">${date}${l.opponent ? ` · vs ${esc(l.opponent)}` : ''}</span>
+    <div class="gl-chips"><i>${l.minutes} MIN</i><i>${signed(l.plusMinus)} +/-</i>${
+      canRemove ? `<button type="button" class="link gl-remove" data-id="${l.id}">Remove</button>` : ''
+    }</div>
+  </li>`;
+}
+
+function gamesSection(p: PersonStats): string {
+  const b = p.box;
+  const me = getCreator();
+  return `<h3 class="me-h" id="my-games">My <span class="tag tag-purple">games</span></h3>
+    ${
+      b
+        ? `<div class="box-avgs">
+            <div><b>${b.ppg}</b><span>PTS</span></div><div><b>${b.mpg}</b><span>MIN</span></div>
+            <div><b>${signed(b.pm)}</b><span>+/-</span></div><div><b>${b.wins}–${b.losses}</b><span>W–L</span></div>
+          </div>
+          <p class="me-note">Averages over ${b.games} game${b.games > 1 ? 's' : ''}.</p>`
+        : '<p class="me-note">No games logged yet. Add your first one!</p>'
+    }
+    <button type="button" class="btn btn-lime full" id="g-open">+ Add a game</button>
+    <form class="panel g-form" id="g-form" hidden autocomplete="off">
+      <div class="g-grid">
+        <label class="field">Date<input type="date" id="g-date" value="${today()}" max="${today()}" /></label>
+        <label class="field">Opponent <span class="opt">(optional)</span><input id="g-opp" maxlength="30" placeholder="e.g. Lions" /></label>
+        <label class="field">Minutes<input id="g-min" type="number" inputmode="numeric" min="0" max="60" placeholder="0" /></label>
+        <label class="field">Points<input id="g-pts" type="number" inputmode="numeric" min="0" max="200" placeholder="0" /></label>
+        <div class="field">Plus-minus
+          <div class="pm"><button type="button" id="g-sign" data-sign="+" aria-label="Plus or minus">+</button><input id="g-pm" type="number" inputmode="numeric" min="0" max="150" placeholder="0" aria-label="Plus-minus" /></div>
+        </div>
+        <div class="field">Final score
+          <div class="fs"><input id="g-us" type="number" inputmode="numeric" min="0" placeholder="Us" aria-label="Your team's score" /><span>–</span><input id="g-them" type="number" inputmode="numeric" min="0" placeholder="Them" aria-label="Their score" /></div>
+        </div>
+      </div>
+      <button class="btn btn-lime full" type="submit" id="g-save">Save game</button>
+      <p class="form-msg" id="g-msg" hidden></p>
+    </form>
+    ${p.lines.length ? `<ul class="glog">${p.lines.map((l) => gameItem(l, sameName(l.loggedBy, me))).join('')}</ul>` : ''}`;
+}
+
+/** Hooks up the "Add a game" form and the remove links. `refresh` reloads everything. */
+function wireGames(root: HTMLElement, p: PersonStats, refresh: () => Promise<void>) {
+  const form = root.querySelector('#g-form') as HTMLFormElement | null;
+  if (!form) return;
+  const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
+  root.querySelector('#g-open')!.addEventListener('click', () => {
+    form.hidden = !form.hidden;
+    if (!form.hidden) $<HTMLInputElement>('#g-min').focus();
+  });
+  const sign = $<HTMLButtonElement>('#g-sign');
+  sign.addEventListener('click', () => {
+    sign.dataset.sign = sign.dataset.sign === '+' ? '-' : '+';
+    sign.textContent = sign.dataset.sign === '+' ? '+' : '−';
+    sign.classList.toggle('neg', sign.dataset.sign === '-');
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('#g-msg');
+    msg.hidden = false;
+    const num = (sel: string) => ($<HTMLInputElement>(sel).value === '' ? NaN : Number($<HTMLInputElement>(sel).value));
+    const pm = num('#g-pm');
+    const line = {
+      person: p.person.name,
+      loggedBy: getCreator(),
+      date: $<HTMLInputElement>('#g-date').value,
+      opponent: $<HTMLInputElement>('#g-opp').value.trim(),
+      minutes: num('#g-min'),
+      points: num('#g-pts'),
+      plusMinus: Number.isNaN(pm) ? 0 : (sign.dataset.sign === '-' ? -1 : 1) * pm,
+      us: num('#g-us'),
+      them: num('#g-them'),
+    };
+    const err = statLineError(line);
+    if (err) return void (msg.innerHTML = `<span class="error">${esc(err)}</span>`);
+    if (!hasToken()) return void (msg.innerHTML = '<span class="error">Saving games needs the site token.</span>');
+    const btn = $<HTMLButtonElement>('#g-save');
+    btn.disabled = true;
+    msg.textContent = 'Saving…';
+    try {
+      await createStatLine(line);
+      await refresh();
+      root.querySelector('#my-games')?.scrollIntoView({ block: 'start' });
+    } catch (ex) {
+      msg.innerHTML = `<span class="error">${esc((ex as Error).message)}</span>`;
+      btn.disabled = false;
+    }
+  });
+  root.querySelectorAll<HTMLButtonElement>('.gl-remove').forEach((b) =>
+    b.addEventListener('click', async () => {
+      if (!confirm('Remove this game?')) return;
+      b.textContent = 'Removing…';
+      try {
+        await removeEntry(Number(b.dataset.id));
+        await refresh();
+        root.querySelector('#my-games')?.scrollIntoView({ block: 'start' });
+      } catch (ex) {
+        b.textContent = (ex as Error).message;
+      }
+    }),
+  );
+}
+
 function picker(world: World): string {
   return `<div class="empty"><b>Which player are you?</b><span>Pick yourself once, so your profile can find your ratings.</span>
     <select id="me-pick"><option value="">Pick yourself</option>${world.roster
@@ -148,14 +261,22 @@ export async function openProfile(): Promise<void> {
   const title = dialog.querySelector('.me-title') as HTMLElement;
   title.innerHTML = `Hey <span class="tag">${esc(name)}</span>`;
   content.innerHTML = '<div class="skeleton tall"></div>';
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+    (dialog.querySelector('.me-panel') as HTMLElement).scrollTop = 0;
+  }
   try {
-    const world = buildWorld(await fetchAll());
+    let world = buildWorld(await fetchAll());
+    const refresh = async () => {
+      world = buildWorld(await fetchAll(true));
+      draw();
+    };
     const draw = () => {
       const p = whoAmI(world);
       content.innerHTML = p
         ? body(world, p) + `<p class="me-switch">Not ${esc(p.person.name)}? <button type="button" class="link" id="me-reset">Pick someone else</button></p>`
         : picker(world);
+      if (p) wireGames(content, p, refresh);
       content.querySelector('#me-pick')?.addEventListener('change', (e) => {
         setMe((e.target as HTMLSelectElement).value);
         draw();
@@ -168,7 +289,6 @@ export async function openProfile(): Promise<void> {
           draw();
         });
       });
-      content.scrollTop = 0;
     };
     draw();
   } catch (err) {

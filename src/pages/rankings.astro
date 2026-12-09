@@ -4,7 +4,14 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout title="Rankings" active="rankings">
   <h1 class="page-title">The <span class="tag tag-orange">rankings</span></h1>
-  <p class="page-sub">Everyone's ratings combined: the average of every stat sheet per player.</p>
+
+  <div class="mode" id="mode" role="tablist" aria-label="Rank by">
+    <button type="button" role="tab" data-mode="ratings">Ratings</button>
+    <button type="button" role="tab" data-mode="stats">Game stats</button>
+  </div>
+  <div class="chips metrics" id="metrics" hidden></div>
+  <p class="page-sub" id="sub"></p>
+
   <div id="root"><div class="skeleton tall"></div></div>
 </Layout>
 
@@ -12,54 +19,129 @@ import Layout from '../layouts/Layout.astro';
   import { fetchAll } from '../lib/api.ts';
   import { esc } from '../lib/card.ts';
   import { href } from '../lib/config.ts';
-  import { avatar, buildWorld, personHref, ranked } from '../lib/people.ts';
+  import { avatar, buildWorld, formatMetric, METRICS, personHref, ranked, statLeaders, type PersonStats, type StatMetric, type World } from '../lib/people.ts';
 
-  const root = document.getElementById('root')!;
+  const $ = (id: string) => document.getElementById(id)!;
+  const params = new URLSearchParams(location.search);
+  let mode: 'ratings' | 'stats' = params.get('by') === 'stats' ? 'stats' : 'ratings';
+  let metric: StatMetric = (METRICS.find((m) => m.key === params.get('m'))?.key as StatMetric) || 'ppg';
+  let world: World | null = null;
 
-  fetchAll()
-    .then((data) => {
-      const world = buildWorld(data);
+  interface Entry {
+    p: PersonStats;
+    value: string;
+    sub: string;
+  }
+
+  function podiumAndList(list: Entry[], unit: string): string {
+    const spots = [
+      { e: list[1], place: 2, cls: 'p2' },
+      { e: list[0], place: 1, cls: 'p1' },
+      { e: list[2], place: 3, cls: 'p3' },
+    ];
+    const podium = spots
+      .map(({ e, place, cls }) =>
+        e
+          ? `<a class="spot ${cls}" href="${personHref(href, e.p.person.id)}">
+              ${avatar(e.p, place === 1 ? 84 : 66)}
+              <b class="spot-name">${esc(e.p.person.name)}</b>
+              <span class="spot-sub">${esc(e.sub)}</span>
+              <div class="pstep"><span class="step-ovr">${esc(e.value)}</span><span class="step-unit">${esc(unit)}</span><span class="step-place">${place}</span></div>
+            </a>`
+          : `<div class="spot ${cls} empty-spot"><div class="pstep"></div></div>`,
+      )
+      .join('');
+    const rest = list
+      .slice(3)
+      .map(
+        (e, i) => `<li><a class="row" href="${personHref(href, e.p.person.id)}">
+          <span class="rank">${i + 4}</span>
+          ${avatar(e.p, 44)}
+          <span class="row-main"><b>${esc(e.p.person.name)}</b><small>${esc(e.sub)}</small></span>
+          <span class="ovr-pill">${esc(e.value)}</span>
+        </a></li>`,
+      )
+      .join('');
+    return `<section class="podium">${podium}</section>${rest ? `<ul class="rows">${rest}</ul>` : ''}`;
+  }
+
+  function render() {
+    document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
+    $('metrics').hidden = mode !== 'stats';
+    $('metrics').innerHTML = METRICS.map(
+      (m) => `<button type="button" class="chip${m.key === metric ? ' on' : ''}" data-m="${m.key}">${esc(m.label)}</button>`,
+    ).join('');
+    if (!world) return;
+    const root = $('root');
+
+    if (mode === 'ratings') {
+      $('sub').textContent = "Everyone's ratings combined: the average of every stat sheet per player.";
       const list = ranked(world);
       if (!list.length) {
         root.innerHTML = `<div class="empty"><b>Nobody has been rated yet.</b><a class="btn btn-lime" href="${href('create/')}">Rate a player</a></div>`;
         return;
       }
-      const sub = (n: number) => `${n} rating${n > 1 ? 's' : ''}`;
-      // podium order on screen: 2nd, 1st, 3rd
-      const spots = [
-        { p: list[1], place: 2, cls: 'p2' },
-        { p: list[0], place: 1, cls: 'p1' },
-        { p: list[2], place: 3, cls: 'p3' },
-      ];
-      const podium = spots
-        .map(({ p, place, cls }) =>
-          p
-            ? `<a class="spot ${cls}" href="${personHref(href, p.person.id)}">
-                ${avatar(p, place === 1 ? 84 : 66)}
-                <b class="spot-name">${esc(p.person.name)}</b>
-                <span class="spot-sub">${sub(p.sheets.length)}</span>
-                <div class="pstep"><span class="step-ovr">${p.ovr}</span><span class="step-place">${place}</span></div>
-              </a>`
-            : `<div class="spot ${cls} empty-spot"><div class="pstep"></div></div>`,
-        )
-        .join('');
-      const rest = list
-        .slice(3)
-        .map(
-          (p, i) => `<li><a class="row" href="${personHref(href, p.person.id)}">
-            <span class="rank">${i + 4}</span>
-            ${avatar(p, 44)}
-            <span class="row-main"><b>${esc(p.person.name)}</b><small>${sub(p.sheets.length)}${p.position ? ` · ${esc(p.position)}` : ''}</small></span>
-            <span class="ovr-pill">${p.ovr}</span>
-          </a></li>`,
-        )
-        .join('');
       const notRated = world.people.filter((p) => p.ovr === null).length;
-      root.innerHTML = `<section class="podium">${podium}</section>
-        ${rest ? `<ul class="rows">${rest}</ul>` : ''}
-        ${notRated ? `<p class="page-sub center">${notRated} player${notRated > 1 ? 's haven\'t' : ' hasn\'t'} been rated yet. <a href="${href('create/')}">Rate someone</a></p>` : ''}`;
+      root.innerHTML =
+        podiumAndList(
+          list.map((p) => ({ p, value: String(p.ovr), sub: `${p.sheets.length} rating${p.sheets.length > 1 ? 's' : ''}${p.position ? ` · ${p.position}` : ''}` })),
+          'OVR',
+        ) +
+        (notRated ? `<p class="page-sub center">${notRated} player${notRated > 1 ? "s haven't" : " hasn't"} been rated yet. <a href="${href('create/')}">Rate someone</a></p>` : '');
+      return;
+    }
+
+    const m = METRICS.find((x) => x.key === metric)!;
+    $('sub').textContent = `Averages from the games everyone logged in their profile, ranked by ${m.label.toLowerCase()}.`;
+    const list = statLeaders(world, metric);
+    if (!list.length) {
+      root.innerHTML = `<div class="empty"><b>No games logged yet.</b><span>Tap your name at the top right and add a game in your profile.</span></div>`;
+      return;
+    }
+    root.innerHTML = podiumAndList(
+      list.map((p) => ({
+        p,
+        value: formatMetric(p.box!, metric),
+        sub: `${p.box!.games} game${p.box!.games > 1 ? 's' : ''} · ${p.box!.wins}–${p.box!.losses}`,
+      })),
+      m.short,
+    );
+  }
+
+  function saveUrl() {
+    const u = new URL(location.href);
+    if (mode === 'stats') {
+      u.searchParams.set('by', 'stats');
+      u.searchParams.set('m', metric);
+    } else {
+      u.searchParams.delete('by');
+      u.searchParams.delete('m');
+    }
+    history.replaceState(null, '', u);
+  }
+
+  $('mode').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    mode = b.dataset.mode as 'ratings' | 'stats';
+    saveUrl();
+    render();
+  });
+  $('metrics').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    metric = b.dataset.m as StatMetric;
+    saveUrl();
+    render();
+  });
+
+  render();
+  fetchAll()
+    .then((data) => {
+      world = buildWorld(data);
+      render();
     })
     .catch((err) => {
-      root.innerHTML = `<div class="empty"><b class="error">${esc((err as Error).message)}</b></div>`;
+      $('root').innerHTML = `<div class="empty"><b class="error">${esc((err as Error).message)}</b></div>`;
     });
 </script>

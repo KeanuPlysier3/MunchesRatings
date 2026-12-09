@@ -21,8 +21,8 @@ export function slug(name: string): string {
     .replace(/^-|-$/g, '');
 }
 
-/** Default list + everyone added in the Players tab + anyone mentioned in a sheet or 1v1. */
-export function buildRoster(sheets: Player[] = [], added: PersonEntry[] = [], games: Game[] = []): Person[] {
+/** Default list + everyone added in the Players tab + anyone mentioned in a sheet, 1v1 or game stat. */
+export function buildRoster(sheets: Player[] = [], added: PersonEntry[] = [], games: Game[] = [], extra: string[] = []): Person[] {
   const map = new Map<string, Person>();
   const add = (name: string) => {
     const id = slug(name);
@@ -32,6 +32,7 @@ export function buildRoster(sheets: Player[] = [], added: PersonEntry[] = [], ga
   added.forEach((p) => add(p.name));
   sheets.forEach((s) => s.person && add(s.person));
   games.forEach((g) => [g.a, g.b].forEach(add));
+  extra.forEach(add);
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
