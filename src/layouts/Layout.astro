@@ -27,7 +27,8 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
   <body class={hideNav ? 'no-nav' : ''}>
     <header class="top">
       <a class="logo" href={base}>Munches <span class="tag">Ratings</span></a>
-      <button class="me-btn" id="me-btn" type="button">
+      <button class="me-btn" id="me-btn" type="button" aria-label="Your profile">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
         <span id="me-name">Set your name</span>
       </button>
     </header>
@@ -63,6 +64,20 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
       )
     }
 
+    <dialog class="sheet sheet-full" id="me-sheet" aria-labelledby="me-title">
+      <div class="me-panel">
+        <div class="sheet-grip"></div>
+        <header class="me-top">
+          <h2 class="me-title" id="me-title">You</h2>
+          <button type="button" class="me-close" id="me-close" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+          </button>
+        </header>
+        <div class="me-body"></div>
+        <button type="button" class="link me-rename" id="me-rename">Change my name</button>
+      </div>
+    </dialog>
+
     <dialog class="sheet" id="name-sheet">
       <form method="dialog" id="name-form">
         <div class="sheet-grip"></div>
@@ -78,11 +93,22 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
 
     <script>
       import { askName, getCreator } from '../lib/config.ts';
+      import { openProfile } from '../lib/profile.ts';
       const label = document.getElementById('me-name')!;
       const show = (n: string) => (label.textContent = n || 'Set your name');
       show(getCreator());
       window.addEventListener('creator-change', (e) => show((e as CustomEvent).detail));
-      document.getElementById('me-btn')!.addEventListener('click', () => askName(true));
+      document.getElementById('me-btn')!.addEventListener('click', () => openProfile());
+      const meSheet = document.getElementById('me-sheet') as HTMLDialogElement;
+      document.getElementById('me-close')!.addEventListener('click', () => meSheet.close());
+      // tap on the dark background closes the profile
+      meSheet.addEventListener('click', (e) => {
+        if (e.target === meSheet) meSheet.close();
+      });
+      document.getElementById('me-rename')!.addEventListener('click', async () => {
+        await askName(true);
+        openProfile();
+      });
     </script>
   </body>
 </html>

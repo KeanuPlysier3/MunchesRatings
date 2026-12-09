@@ -1,5 +1,7 @@
 // Settings that come from the build (see .github/workflows/deploy.yml).
-const repo: string = import.meta.env.PUBLIC_GH_REPO || 'KeanuPlysier3/MunchesRatings';
+// import.meta.env only exists in the Astro build; the plain-Node tests get an empty object
+const env: Partial<ImportMetaEnv> & { BASE_URL?: string } = import.meta.env || {};
+const repo: string = env.PUBLIC_GH_REPO || 'KeanuPlysier3/MunchesRatings';
 const [owner, name] = repo.split('/');
 
 export const OWNER = owner;
@@ -15,10 +17,10 @@ function unscramble(s: string): string {
     return '';
   }
 }
-export const TOKEN: string = (typeof __GH_TOKEN__ !== 'undefined' ? unscramble(__GH_TOKEN__) : '') || (import.meta.env.PUBLIC_GH_TOKEN || '').trim();
+export const TOKEN: string = (typeof __GH_TOKEN__ !== 'undefined' ? unscramble(__GH_TOKEN__) : '') || (env.PUBLIC_GH_TOKEN || '').trim();
 
 export function href(path = ''): string {
-  const base = import.meta.env.BASE_URL || '/';
+  const base = env.BASE_URL || '/';
   const b = base.endsWith('/') ? base : base + '/';
   return b + path.replace(/^\//, '');
 }

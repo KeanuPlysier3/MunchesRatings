@@ -104,4 +104,24 @@ assert.equal(lb[0].wins, 2);
 assert.equal(lb.find((r) => r.id === 'keanu')!.form.join(''), 'WLL');
 assert.ok(Math.abs(lb.reduce((s, r) => s + r.elo, 0) - START * 3) <= 1); // points move between players (±1 rounding)
 
+// profile analysis
+{
+  const { analyse } = await import('../src/lib/profile.ts');
+  const { buildWorld } = await import('../src/lib/people.ts');
+  const { TIPS } = await import('../src/lib/tips.ts');
+  for (const c of CATEGORIES) for (const a of c.attributes) assert.ok(TIPS[`${c.key}:${a}`], `tip for ${c.key}:${a}`);
+  const mk = (id: number, creator: string, fill: number, shoot3: number) => {
+    const r = emptyRatings();
+    for (const c of CATEGORIES) r[c.key] = c.attributes.map(() => fill);
+    r.shooting[2] = shoot3;
+    return { creator, name: 'Keanu', person: 'Keanu', position: 'SG', number: '', team: '', photo: '', ratings: r, id, url: '', createdAt: '2026-12-0' + id, updatedAt: '' };
+  };
+  const world = buildWorld({ sheets: [mk(1, 'Rashid', 12, 6), mk(2, 'Niels', 14, 8), mk(3, 'Keanu', 15, 19)], people: [], games: [] } as any);
+  const res = analyse(world.byId('keanu')!, 'Keanu')!;
+  assert.equal(res.basis, 'others');
+  assert.equal(res.fromOthers.length, 2);
+  assert.equal(res.worst[0].attr, 'Three-Point'); // others gave 6 and 8
+  assert.equal(res.gaps[0].attr, 'Three-Point'); // you say 19, they say 7
+}
+
 console.log('All tests passed ✔');
