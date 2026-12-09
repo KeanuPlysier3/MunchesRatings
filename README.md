@@ -24,9 +24,9 @@ Think of the site as a restaurant:
    → `src/lib/people.ts` (`buildWorld`, `ranked`), `src/pages/rankings.astro`
 8. **A player's page** = their average card, average octagons, 1v1 record and every stat sheet about them.
    → `src/pages/person.astro`, `src/lib/octagons.ts`
-9. **Your profile** = tap your name at the top right. A sheet slides up with your average, best stats, what to work on (one tip per attribute), how you rate yourself vs how others see you, who rated you, and **My games**: log minutes, points, plus-minus and the final score of games you played.
+9. **Your profile** = tap your name at the top right. A sheet slides up with your average, best stats, what to work on (one tip per attribute), how you rate yourself vs how others see you, who rated you, and **My games**: log made 3-pointers, 2-pointers and free throws (points are worked out from them), minutes, plus-minus and the final score. Edit or remove your own games there.
    → `src/lib/profile.ts`, `src/lib/tips.ts`, game stats in `src/lib/model.ts` (`buildStatLineIssue`, `boxAverages`)
-10. **Rankings switch** = rank by **Ratings** (averaged stat sheets) or **Game stats** (points, plus-minus, minutes or win % per game).
+10. **Rankings switch** = rank by **Ratings** (averaged stat sheets) or game stats in one switch: **OVR · PTS · +/- · MIN · WIN%**. Under PTS you can pick **Total · 3PT · 2PT · FT** (made per game).
    → `src/pages/rankings.astro`, `statLeaders` in `src/lib/people.ts`
 11. **The 1v1 tab** = log who played who and who won. The ladder uses Elo (like chess): everyone starts at 1000, beating someone ranked higher gives more points.
    → `src/pages/1v1.astro`, `src/lib/elo.ts`

@@ -73,6 +73,7 @@ import Layout from '../layouts/Layout.astro';
                <div><b>${me.box.ppg}</b><span>PTS</span></div><div><b>${me.box.mpg}</b><span>MIN</span></div>
                <div><b>${me.box.pm > 0 ? '+' : ''}${me.box.pm}</b><span>+/-</span></div><div><b>${me.box.wins}–${me.box.losses}</b><span>W–L</span></div>
              </div>
+             ${me.box.tpg !== null ? `<p class="box-shots">Per game: <b>${me.box.tpg}</b> threes · <b>${me.box.twopg}</b> twos · <b>${me.box.ftpg}</b> free throws</p>` : ''}
              <p class="page-sub">Averages over ${me.box.games} game${me.box.games > 1 ? 's' : ''}.</p>
              <ul class="glog">${me.lines.slice(0, 10).map((l) => gameItem(l, false)).join('')}</ul>`
           : ''
