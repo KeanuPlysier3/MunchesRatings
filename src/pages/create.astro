@@ -148,7 +148,7 @@ import Layout from '../layouts/Layout.astro';
     if (!confirm(editId ? 'Undo all your changes?' : 'Throw away this player and start over?')) return;
     localStorage.removeItem(DRAFT);
     data = original ? structuredClone(original) : fresh();
-    go(0);
+    restart();
   });
 
   // ---------- step 0: info ----------
@@ -179,6 +179,12 @@ import Layout from '../layouts/Layout.astro';
     if (isNew) fPersonNew.value = data.person;
   }
   let filled = false; // the form only means something after fillInfo() put the data in it
+  /** Show step 1 again with new data, without first reading the (old) form back into it. */
+  function restart() {
+    filled = false;
+    step = 0;
+    go(0);
+  }
   function fillInfo() {
     filled = true;
     fCreator.value = data.creator || getCreator();
@@ -224,7 +230,7 @@ import Layout from '../layouts/Layout.astro';
       localStorage.removeItem(DRAFT);
       data = { ...fresh(), person: '' };
       note.hidden = true;
-      go(0);
+      restart();
     });
   }
   fCreator.addEventListener('input', () => {
@@ -413,8 +419,8 @@ import Layout from '../layouts/Layout.astro';
         try {
           saved = sanitize(JSON.parse(localStorage.getItem(DRAFT) || 'null'));
         } catch {}
-        data = saved && sameName(saved.creator, sheet.creator) ? saved : structuredClone(rest);
-        go(0);
+        data = saved && sameName(saved.creator, sheet.creator) && saved.person ? saved : structuredClone(rest);
+        restart();
       })
       .catch((e) => {
         $('locked').hidden = false;
