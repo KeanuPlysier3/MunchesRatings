@@ -471,3 +471,9 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 .gl-chips { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .gl-chips i { font-style: normal; font-weight: 800; font-size: 12px; padding: 4px 9px; border-radius: 8px; background: var(--cream); }
 .gl-remove { margin-left: auto; font-size: 13px; }
+
+/* ---------- rankings: one compact "rank by" switch ---------- */
+.rank-by { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 4px; margin: 4px 0 8px; background: var(--white); border-radius: 16px; }
+.rank-by button { min-height: 42px; border: 0; border-radius: 12px; background: transparent; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 15px; letter-spacing: -.01em; color: var(--muted); }
+.rank-by button[aria-selected='true'] { background: var(--ink); color: var(--lime); }
+.rank-note { margin: 0 0 6px; text-align: center; color: var(--muted); font-weight: 600; font-size: 13px; }

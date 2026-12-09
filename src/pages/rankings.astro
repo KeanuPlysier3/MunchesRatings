@@ -5,12 +5,9 @@ import Layout from '../layouts/Layout.astro';
 <Layout title="Rankings" active="rankings">
   <h1 class="page-title">The <span class="tag tag-orange">rankings</span></h1>
 
-  <div class="mode" id="mode" role="tablist" aria-label="Rank by">
-    <button type="button" role="tab" data-mode="ratings">Ratings</button>
-    <button type="button" role="tab" data-mode="stats">Game stats</button>
-  </div>
-  <div class="chips metrics" id="metrics" hidden></div>
-  <p class="page-sub" id="sub"></p>
+  <!-- one compact switch: OVR = ratings, the rest = game stats -->
+  <div class="rank-by" id="mode" role="tablist" aria-label="Rank by"></div>
+  <p class="rank-note" id="sub"></p>
 
   <div id="root"><div class="skeleton tall"></div></div>
 </Layout>
@@ -23,8 +20,9 @@ import Layout from '../layouts/Layout.astro';
 
   const $ = (id: string) => document.getElementById(id)!;
   const params = new URLSearchParams(location.search);
-  let mode: 'ratings' | 'stats' = params.get('by') === 'stats' ? 'stats' : 'ratings';
-  let metric: StatMetric = (METRICS.find((m) => m.key === params.get('m'))?.key as StatMetric) || 'ppg';
+  // ?by=ovr | ppg | pm | mpg | win
+  const OPTIONS: { key: 'ovr' | StatMetric; label: string }[] = [{ key: 'ovr', label: 'OVR' }, ...METRICS.map((m) => ({ key: m.key, label: m.short }))];
+  let by = (OPTIONS.find((o) => o.key === params.get('by'))?.key ?? 'ovr') as 'ovr' | StatMetric;
   let world: World | null = null;
 
   interface Entry {
@@ -66,33 +64,29 @@ import Layout from '../layouts/Layout.astro';
   }
 
   function render() {
-    document.querySelectorAll<HTMLButtonElement>('#mode button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
-    $('metrics').hidden = mode !== 'stats';
-    $('metrics').innerHTML = METRICS.map(
-      (m) => `<button type="button" class="chip${m.key === metric ? ' on' : ''}" data-m="${m.key}">${esc(m.label)}</button>`,
+    $('mode').innerHTML = OPTIONS.map(
+      (o) => `<button type="button" role="tab" aria-selected="${o.key === by}" data-by="${o.key}">${esc(o.label)}</button>`,
     ).join('');
     if (!world) return;
     const root = $('root');
 
-    if (mode === 'ratings') {
-      $('sub').textContent = "Everyone's ratings combined: the average of every stat sheet per player.";
+    if (by === 'ovr') {
+      $('sub').textContent = 'Average of all ratings per player';
       const list = ranked(world);
       if (!list.length) {
         root.innerHTML = `<div class="empty"><b>Nobody has been rated yet.</b><a class="btn btn-lime" href="${href('create/')}">Rate a player</a></div>`;
         return;
       }
-      const notRated = world.people.filter((p) => p.ovr === null).length;
-      root.innerHTML =
-        podiumAndList(
+      root.innerHTML = podiumAndList(
           list.map((p) => ({ p, value: String(p.ovr), sub: `${p.sheets.length} rating${p.sheets.length > 1 ? 's' : ''}${p.position ? ` · ${p.position}` : ''}` })),
-          'OVR',
-        ) +
-        (notRated ? `<p class="page-sub center">${notRated} player${notRated > 1 ? "s haven't" : " hasn't"} been rated yet. <a href="${href('create/')}">Rate someone</a></p>` : '');
+        'OVR',
+      );
       return;
     }
 
+    const metric = by as StatMetric;
     const m = METRICS.find((x) => x.key === metric)!;
-    $('sub').textContent = `Averages from the games everyone logged in their profile, ranked by ${m.label.toLowerCase()}.`;
+    $('sub').textContent = `${m.label}, from logged games`;
     const list = statLeaders(world, metric);
     if (!list.length) {
       root.innerHTML = `<div class="empty"><b>No games logged yet.</b><span>Tap your name at the top right and add a game in your profile.</span></div>`;
@@ -108,30 +102,14 @@ import Layout from '../layouts/Layout.astro';
     );
   }
 
-  function saveUrl() {
-    const u = new URL(location.href);
-    if (mode === 'stats') {
-      u.searchParams.set('by', 'stats');
-      u.searchParams.set('m', metric);
-    } else {
-      u.searchParams.delete('by');
-      u.searchParams.delete('m');
-    }
-    history.replaceState(null, '', u);
-  }
-
   $('mode').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (!b) return;
-    mode = b.dataset.mode as 'ratings' | 'stats';
-    saveUrl();
-    render();
-  });
-  $('metrics').addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest('button');
-    if (!b) return;
-    metric = b.dataset.m as StatMetric;
-    saveUrl();
+    by = b.dataset.by as 'ovr' | StatMetric;
+    const u = new URL(location.href);
+    if (by === 'ovr') u.searchParams.delete('by');
+    else u.searchParams.set('by', by);
+    history.replaceState(null, '', u);
     render();
   });
 
