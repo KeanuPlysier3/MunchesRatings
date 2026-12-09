@@ -158,6 +158,14 @@ export function createStatLine(s: Omit<StatLine, 'id' | 'createdAt'>): Promise<C
   return createIssue(buildStatLineIssue(s));
 }
 
+/** Save changes to a game you logged. */
+export async function updateStatLine(id: number, s: Omit<StatLine, 'id' | 'createdAt'>): Promise<void> {
+  if (!TOKEN) throw new Error('Editing needs the site token.');
+  const res = await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: headers(true), body: JSON.stringify(buildStatLineIssue(s)) });
+  if (!res.ok) throw await explain(res);
+  clearCache();
+}
+
 /** Remove something you logged (closes its issue, so it disappears from the site). */
 export async function removeEntry(id: number): Promise<void> {
   if (!TOKEN) throw new Error('Removing needs the site token.');

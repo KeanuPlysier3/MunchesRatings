@@ -246,7 +246,10 @@ export interface StatLine {
   date: string; // yyyy-mm-dd
   opponent: string;
   minutes: number;
-  points: number;
+  points: number; // = 3×threes + 2×twos + fts when those are filled in
+  threes: number | null; // made 3-pointers (null on older entries)
+  twos: number | null; // made 2-pointers
+  fts: number | null; // made free throws
   plusMinus: number;
   us: number; // final score: your team
   them: number; // final score: the other team
@@ -263,6 +266,10 @@ export function statLineError(s: Partial<StatLine>): string | null {
   if (!s.person) return 'Pick who played.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date || '')) return 'Pick the date of the game.';
   if (int(s.minutes, 0, 60) === null) return 'Minutes must be between 0 and 60.';
+  for (const [k, label] of [['threes', '3-pointers'], ['twos', '2-pointers'], ['fts', 'Free throws']] as const) {
+    const v = s[k];
+    if (v !== null && v !== undefined && int(v, 0, 60) === null) return `${label} must be between 0 and 60.`;
+  }
   if (int(s.points, 0, 200) === null) return 'Points must be between 0 and 200.';
   if (int(s.plusMinus, -150, 150) === null) return 'Plus-minus must be a whole number, like 6 or -4.';
   if (int(s.us, 0, 300) === null || int(s.them, 0, 300) === null) return 'Fill in the final score of both teams.';
@@ -270,14 +277,21 @@ export function statLineError(s: Partial<StatLine>): string | null {
   return null;
 }
 
+/** Points from made shots (or the stored points for older entries without them). */
+export function pointsOf(s: Pick<StatLine, 'threes' | 'twos' | 'fts' | 'points'>): number {
+  return s.threes != null && s.twos != null && s.fts != null ? 3 * s.threes + 2 * s.twos + s.fts : s.points;
+}
+
 export function buildStatLineIssue(s: Omit<StatLine, 'id' | 'createdAt'>): { title: string; body: string } {
+  s = { ...s, threes: s.threes ?? null, twos: s.twos ?? null, fts: s.fts ?? null };
+  s.points = pointsOf(s);
   const result = s.us > s.them ? 'W' : 'L';
   const vs = s.opponent ? ` vs ${s.opponent}` : '';
   return {
     title: `📊 ${s.person}${vs} — ${s.points} pts (${result} ${s.us}-${s.them})`,
     body: block(
       STATLINE_MARKER,
-      `**${s.person}**${vs} on ${s.date}: ${s.points} pts, ${s.minutes} min, ${s.plusMinus > 0 ? '+' : ''}${s.plusMinus} · ${result} ${s.us}-${s.them} · logged by **${s.loggedBy}**`,
+      `**${s.person}**${vs} on ${s.date}: ${s.points} pts${s.threes !== null ? ` (${s.threes}× 3PT, ${s.twos}× 2PT, ${s.fts}× FT)` : ''}, ${s.minutes} min, ${s.plusMinus > 0 ? '+' : ''}${s.plusMinus} · ${result} ${s.us}-${s.them} · logged by **${s.loggedBy}**`,
       s,
     ),
   };
@@ -295,11 +309,16 @@ export function parseStatLineIssue(issue: any): StatLine | null {
     opponent: cleanText(d.opponent, 30),
     minutes: int(d.minutes, 0, 60) ?? -1,
     points: int(d.points, 0, 200) ?? -1,
+    threes: d.threes === null || d.threes === undefined ? null : int(d.threes, 0, 60) ?? -1,
+    twos: d.twos === null || d.twos === undefined ? null : int(d.twos, 0, 60) ?? -1,
+    fts: d.fts === null || d.fts === undefined ? null : int(d.fts, 0, 60) ?? -1,
     plusMinus: int(d.plusMinus, -150, 150) ?? 999,
     us: int(d.us, 0, 300) ?? -1,
     them: int(d.them, 0, 300) ?? -1,
     createdAt: issue.created_at,
   };
+  if (s.threes === null || s.twos === null || s.fts === null) s.threes = s.twos = s.fts = null; // all or nothing
+  s.points = pointsOf(s);
   return statLineError(s) ? null : s;
 }
 
@@ -311,6 +330,9 @@ export interface BoxAverages {
   wins: number;
   losses: number;
   winPct: number; // 0–100
+  tpg: number | null; // made 3-pointers per game (only games where they were filled in)
+  twopg: number | null; // made 2-pointers per game
+  ftpg: number | null; // made free throws per game
 }
 
 export function boxAverages(lines: StatLine[]): BoxAverages | null {
@@ -326,5 +348,14 @@ export function boxAverages(lines: StatLine[]): BoxAverages | null {
     wins,
     losses: n - wins,
     winPct: Math.round((wins / n) * 100),
+    ...(() => {
+      const shots = lines.filter((l) => l.threes !== null);
+      if (!shots.length) return { tpg: null, twopg: null, ftpg: null };
+      return {
+        tpg: r1(average(shots.map((l) => l.threes!))),
+        twopg: r1(average(shots.map((l) => l.twos!))),
+        ftpg: r1(average(shots.map((l) => l.fts!))),
+      };
+    })(),
   };
 }

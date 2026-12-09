@@ -1,6 +1,6 @@
 // "You" modal: your average, best stats, what to work on, self vs others, who rated you.
 import { CATEGORIES, type Category } from './attributes.ts';
-import { createStatLine, fetchAll, hasToken, removeEntry } from './api.ts';
+import { createStatLine, fetchAll, hasToken, removeEntry, updateStatLine } from './api.ts';
 import { cardHTML, esc } from './card.ts';
 import { askName, getCreator, href } from './config.ts';
 import { averageRatings, overall, sameName, statLineError, type Player, type Ratings, type StatLine } from './model.ts';
@@ -157,17 +157,30 @@ function body(world: World, p: PersonStats): string {
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const signed = (v: number) => `${v > 0 ? '+' : ''}${v}`;
 
-export function gameItem(l: StatLine, canRemove: boolean): string {
+export function gameItem(l: StatLine, mine: boolean): string {
   const won = l.us > l.them;
   const date = new Date(l.date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const shots = l.threes !== null ? `<span class="gl-shots"><i>${l.threes}</i> 3PT · <i>${l.twos}</i> 2PT · <i>${l.fts}</i> FT</span>` : '';
   return `<li>
     <div class="gl-top"><b>${l.points} <small>PTS</small></b><span class="res ${won ? 'w' : 'l'}">${won ? 'W' : 'L'} ${l.us}–${l.them}</span></div>
     <span class="gl-sub">${date}${l.opponent ? ` · vs ${esc(l.opponent)}` : ''}</span>
+    ${shots}
     <div class="gl-chips"><i>${l.minutes} MIN</i><i>${signed(l.plusMinus)} +/-</i>${
-      canRemove ? `<button type="button" class="link gl-remove" data-id="${l.id}">Remove</button>` : ''
+      mine
+        ? `<span class="gl-actions"><button type="button" class="link gl-edit" data-id="${l.id}">Edit</button><button type="button" class="link gl-remove" data-id="${l.id}">Remove</button></span>`
+        : ''
     }</div>
   </li>`;
 }
+
+const stepper = (id: string, label: string, worth: string) => `<div class="stepper-row">
+    <span class="st-label"><b>${label}</b><small>${worth}</small></span>
+    <div class="stepper" data-for="${id}">
+      <button type="button" data-d="-1" aria-label="${label}: one less">−</button>
+      <input id="${id}" type="number" inputmode="numeric" min="0" max="60" value="0" aria-label="${label} made" />
+      <button type="button" data-d="1" aria-label="${label}: one more">+</button>
+    </div>
+  </div>`;
 
 function gamesSection(p: PersonStats): string {
   const b = p.box;
@@ -176,18 +189,34 @@ function gamesSection(p: PersonStats): string {
     ? `<div class="box-avgs">
         <div><b>${b.ppg}</b><span>PTS</span></div><div><b>${b.mpg}</b><span>MIN</span></div>
         <div><b>${signed(b.pm)}</b><span>+/-</span></div><div><b>${b.wins}–${b.losses}</b><span>W–L</span></div>
-      </div>`
+      </div>
+      ${
+        b.tpg !== null
+          ? `<p class="box-shots">Per game: <b>${b.tpg}</b> threes · <b>${b.twopg}</b> twos · <b>${b.ftpg}</b> free throws</p>`
+          : ''
+      }`
     : '';
   const form = `<form class="panel g-form" id="g-form" hidden autocomplete="off">
+      <h4 class="g-title" id="g-title">New game</h4>
       <label class="field">Date<input type="date" id="g-date" value="${today()}" max="${today()}" /></label>
       <label class="field"><span class="lbl">Opponent <span class="opt">(optional)</span></span><input id="g-opp" maxlength="30" placeholder="e.g. Lions" /></label>
+
+      <div class="field">Made shots
+        <div class="shots">
+          ${stepper('g-3', '3-pointers', '3 points each')}
+          ${stepper('g-2', '2-pointers', '2 points each')}
+          ${stepper('g-1', 'Free throws', '1 point each')}
+          <div class="shots-total"><span>Points</span><b id="g-pts">0</b></div>
+        </div>
+      </div>
+
       <div class="g-two">
         <label class="field">Minutes<input id="g-min" type="number" inputmode="numeric" min="0" max="60" placeholder="0" /></label>
-        <label class="field">Points<input id="g-pts" type="number" inputmode="numeric" min="0" max="200" placeholder="0" /></label>
+        <div class="field">Plus-minus
+          <div class="pm"><button type="button" id="g-sign" data-sign="+" aria-label="Switch between plus and minus">+</button><input id="g-pm" type="number" inputmode="numeric" min="0" max="150" placeholder="0" aria-label="Plus-minus" /></div>
+        </div>
       </div>
-      <div class="field">Plus-minus
-        <div class="pm"><button type="button" id="g-sign" data-sign="+" aria-label="Switch between plus and minus">+</button><input id="g-pm" type="number" inputmode="numeric" min="0" max="150" placeholder="0" aria-label="Plus-minus" /></div>
-      </div>
+
       <div class="field">Final score
         <div class="fs">
           <label><span>Your team</span><input id="g-us" type="number" inputmode="numeric" min="0" placeholder="0" /></label>
@@ -201,45 +230,93 @@ function gamesSection(p: PersonStats): string {
   return section(
     'my-games',
     'My <span class="tag tag-purple">games</span>',
-    b ? `Averages over ${b.games} game${b.games > 1 ? 's' : ''}.` : 'Log the games you played: points, minutes, plus-minus and the final score.',
+    b ? `Averages over ${b.games} game${b.games > 1 ? 's' : ''}.` : 'Log the games you played: made shots, minutes, plus-minus and the final score.',
     `${avgs}<button type="button" class="btn btn-ink full" id="g-open">+ Add a game</button>${form}
      ${p.lines.length ? `<ul class="glog">${p.lines.map((l) => gameItem(l, sameName(l.loggedBy, me))).join('')}</ul>` : ''}`,
   );
 }
 
-/** Hooks up the "Add a game" form and the remove links. `refresh` reloads everything. */
+/** Hooks up the add/edit game form and the edit/remove links. `refresh` reloads everything. */
 function wireGames(root: HTMLElement, p: PersonStats, refresh: () => Promise<void>) {
   const form = root.querySelector('#g-form') as HTMLFormElement | null;
   if (!form) return;
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
-  root.querySelector('#g-open')!.addEventListener('click', () => {
-    form.hidden = !form.hidden;
-    (root.querySelector('#g-open') as HTMLElement).textContent = form.hidden ? '+ Add a game' : 'Cancel';
-    if (!form.hidden) form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  });
+  const input = (sel: string) => $<HTMLInputElement>(sel);
+  const openBtn = $<HTMLButtonElement>('#g-open');
   const sign = $<HTMLButtonElement>('#g-sign');
-  sign.addEventListener('click', () => {
-    sign.dataset.sign = sign.dataset.sign === '+' ? '-' : '+';
-    sign.textContent = sign.dataset.sign === '+' ? '+' : '−';
-    sign.classList.toggle('neg', sign.dataset.sign === '-');
+  let editing: number | null = null;
+
+  const shotCount = (sel: string) => Math.max(0, Math.min(60, Math.round(Number(input(sel).value) || 0)));
+  const updatePoints = () => ($('#g-pts').textContent = String(3 * shotCount('#g-3') + 2 * shotCount('#g-2') + shotCount('#g-1')));
+  const setSign = (neg: boolean) => {
+    sign.dataset.sign = neg ? '-' : '+';
+    sign.textContent = neg ? '−' : '+';
+    sign.classList.toggle('neg', neg);
+  };
+
+  function fill(l: StatLine | null) {
+    editing = l ? l.id : null;
+    $('#g-title').textContent = l ? 'Edit game' : 'New game';
+    $('#g-save').textContent = l ? 'Save changes' : 'Save game';
+    input('#g-date').value = l ? l.date : today();
+    input('#g-opp').value = l?.opponent ?? '';
+    input('#g-3').value = String(l?.threes ?? 0);
+    input('#g-2').value = String(l?.twos ?? 0);
+    input('#g-1').value = String(l?.fts ?? 0);
+    input('#g-min').value = l ? String(l.minutes) : '';
+    input('#g-pm').value = l ? String(Math.abs(l.plusMinus)) : '';
+    setSign(!!l && l.plusMinus < 0);
+    input('#g-us').value = l ? String(l.us) : '';
+    input('#g-them').value = l ? String(l.them) : '';
+    $('#g-msg').hidden = true;
+    updatePoints();
+  }
+  function open(l: StatLine | null) {
+    fill(l);
+    form!.hidden = false;
+    openBtn.textContent = 'Cancel';
+    form!.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  function close() {
+    form!.hidden = true;
+    openBtn.textContent = '+ Add a game';
+  }
+
+  openBtn.addEventListener('click', () => (form.hidden ? open(null) : close()));
+  sign.addEventListener('click', () => setSign(sign.dataset.sign === '+'));
+  form.querySelectorAll<HTMLElement>('.stepper').forEach((st) => {
+    const field = st.querySelector('input')!;
+    st.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      field.value = String(Math.max(0, Math.min(60, (Number(field.value) || 0) + Number(b.dataset.d))));
+      updatePoints();
+    });
+    field.addEventListener('input', updatePoints);
+    field.addEventListener('focus', () => field.select());
   });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('#g-msg');
     msg.hidden = false;
-    const num = (sel: string) => ($<HTMLInputElement>(sel).value === '' ? NaN : Number($<HTMLInputElement>(sel).value));
+    const num = (sel: string) => (input(sel).value === '' ? NaN : Number(input(sel).value));
     const pm = num('#g-pm');
     const line = {
       person: p.person.name,
       loggedBy: getCreator(),
-      date: $<HTMLInputElement>('#g-date').value,
-      opponent: $<HTMLInputElement>('#g-opp').value.trim(),
+      date: input('#g-date').value,
+      opponent: input('#g-opp').value.trim(),
+      threes: shotCount('#g-3'),
+      twos: shotCount('#g-2'),
+      fts: shotCount('#g-1'),
+      points: 0, // worked out from the made shots
       minutes: num('#g-min'),
-      points: num('#g-pts'),
       plusMinus: Number.isNaN(pm) ? 0 : (sign.dataset.sign === '-' ? -1 : 1) * pm,
       us: num('#g-us'),
       them: num('#g-them'),
     };
+    line.points = 3 * line.threes + 2 * line.twos + line.fts;
     const err = statLineError(line);
     if (err) return void (msg.innerHTML = `<span class="error">${esc(err)}</span>`);
     if (!hasToken()) return void (msg.innerHTML = '<span class="error">Saving games needs the site token.</span>');
@@ -247,7 +324,8 @@ function wireGames(root: HTMLElement, p: PersonStats, refresh: () => Promise<voi
     btn.disabled = true;
     msg.textContent = 'Saving…';
     try {
-      await createStatLine(line);
+      if (editing) await updateStatLine(editing, line);
+      else await createStatLine(line);
       await refresh();
       root.querySelector('#my-games')?.scrollIntoView({ block: 'start' });
     } catch (ex) {
@@ -255,6 +333,13 @@ function wireGames(root: HTMLElement, p: PersonStats, refresh: () => Promise<voi
       btn.disabled = false;
     }
   });
+
+  root.querySelectorAll<HTMLButtonElement>('.gl-edit').forEach((b) =>
+    b.addEventListener('click', () => {
+      const l = p.lines.find((x) => x.id === Number(b.dataset.id));
+      if (l) open(l);
+    }),
+  );
   root.querySelectorAll<HTMLButtonElement>('.gl-remove').forEach((b) =>
     b.addEventListener('click', async () => {
       if (!confirm('Remove this game?')) return;

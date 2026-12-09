@@ -546,3 +546,34 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 .info-btn .icon { width: 18px; height: 18px; }
 .info-btn.on { background: var(--ink); color: var(--lime); }
 .s-info { grid-column: 1 / -1; margin: 6px 0 2px; padding: 10px 12px; background: var(--cream); border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+
+/* ---------- rankings: points sub-switch (Total · 3PT · 2PT · FT) ---------- */
+.rank-sub { display: flex; justify-content: center; gap: 6px; margin: -4px 0 14px; }
+.rank-sub button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; font-weight: 800; font-size: 13px; color: var(--muted); }
+.rank-sub button[aria-selected='true'] { background: var(--lime); color: var(--ink); }
+
+/* ---------- made shots in the game form ---------- */
+.g-title { font-size: 22px; margin: 0 0 -4px; }
+.shots { display: grid; gap: 4px; padding: 6px 14px; background: var(--cream); border-radius: 16px; }
+.stepper-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.stepper-row + .stepper-row { border-top: 1px solid #e4dccb; }
+.st-label { display: grid; line-height: 1.2; }
+.st-label b { font-weight: 800; font-size: 15px; text-transform: none; letter-spacing: 0; }
+.st-label small { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.stepper { flex: none; display: flex; align-items: center; gap: 6px; }
+.stepper button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--white); font-size: 22px; font-weight: 800; line-height: 1; }
+.stepper button:active { background: var(--lime); }
+.stepper input { width: 52px !important; min-height: 44px; padding: 0; text-align: center; border: 0; border-radius: 12px; background: var(--white) !important; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 22px; -moz-appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.shots-total { display: flex; align-items: center; justify-content: space-between; margin: 4px -14px -6px; padding: 12px 14px; background: var(--ink); color: var(--lime); border-radius: 0 0 16px 16px; }
+.shots-total span { font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: .05em; }
+.shots-total b { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 28px; }
+.g-two .pm button { width: 48px; }
+
+/* ---------- game list: made shots line + edit/remove ---------- */
+.gl-shots { display: block; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.gl-shots i { font-style: normal; font-weight: 800; color: var(--ink); }
+.gl-actions { margin-left: auto; display: flex; gap: 16px; }
+.gl-actions .gl-remove { margin-left: 0; }
+.box-shots { margin: 0 0 14px; text-align: center; font-size: 14px; font-weight: 600; color: var(--muted); }
+.box-shots b { color: var(--ink); font-weight: 800; }

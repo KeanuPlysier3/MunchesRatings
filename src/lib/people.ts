@@ -73,20 +73,39 @@ export function ranked(world: World): PersonStats[] {
   return world.people.filter((p) => p.ovr !== null).sort((a, b) => b.ovr! - a.ovr! || b.sheets.length - a.sheets.length);
 }
 
-export type StatMetric = 'ppg' | 'pm' | 'mpg' | 'win';
-export const METRICS: { key: StatMetric; label: string; short: string }[] = [
-  { key: 'ppg', label: 'Points per game', short: 'PTS' },
+export type StatMetric = 'ppg' | '3pm' | '2pm' | 'ftm' | 'pm' | 'mpg' | 'win';
+export const METRICS: { key: StatMetric; label: string; short: string; group?: 'pts' }[] = [
+  { key: 'ppg', label: 'Points per game', short: 'Total', group: 'pts' },
+  { key: '3pm', label: 'Made 3-pointers per game', short: '3PT', group: 'pts' },
+  { key: '2pm', label: 'Made 2-pointers per game', short: '2PT', group: 'pts' },
+  { key: 'ftm', label: 'Made free throws per game', short: 'FT', group: 'pts' },
   { key: 'pm', label: 'Plus-minus per game', short: '+/-' },
   { key: 'mpg', label: 'Minutes per game', short: 'MIN' },
   { key: 'win', label: 'Win %', short: 'WIN%' },
 ];
 
-export function metricValue(b: BoxAverages, m: StatMetric): number {
-  return m === 'ppg' ? b.ppg : m === 'pm' ? b.pm : m === 'mpg' ? b.mpg : b.winPct;
+/** null = no data for this stat (older games without made shots). */
+export function metricValue(b: BoxAverages, m: StatMetric): number | null {
+  switch (m) {
+    case 'ppg':
+      return b.ppg;
+    case '3pm':
+      return b.tpg;
+    case '2pm':
+      return b.twopg;
+    case 'ftm':
+      return b.ftpg;
+    case 'pm':
+      return b.pm;
+    case 'mpg':
+      return b.mpg;
+    default:
+      return b.winPct;
+  }
 }
 
 export function formatMetric(b: BoxAverages, m: StatMetric): string {
-  const v = metricValue(b, m);
+  const v = metricValue(b, m) ?? 0;
   if (m === 'win') return `${v}%`;
   if (m === 'pm') return `${v > 0 ? '+' : ''}${v}`;
   return String(v);
@@ -95,8 +114,8 @@ export function formatMetric(b: BoxAverages, m: StatMetric): string {
 /** People with at least one game, best first for the chosen stat. */
 export function statLeaders(world: World, m: StatMetric): PersonStats[] {
   return world.people
-    .filter((p) => p.box)
-    .sort((a, b) => metricValue(b.box!, m) - metricValue(a.box!, m) || b.box!.games - a.box!.games);
+    .filter((p) => p.box && metricValue(p.box, m) !== null)
+    .sort((a, b) => metricValue(b.box!, m)! - metricValue(a.box!, m)! || b.box!.games - a.box!.games);
 }
 
 /** A PlayerData for the average card of a person. */

@@ -146,6 +146,18 @@ assert.ok(Math.abs(lb.reduce((s, r) => s + r.elo, 0) - START * 3) <= 1); // poin
   const w = buildWorld({ sheets: [], people: [], games: [], lines: [...two, { ...parsed, id: 23, person: 'Zeno', points: 30 }] } as any);
   assert.equal(statLeaders(w, 'ppg')[0].person.name, 'Zeno'); // new names show up too
   assert.equal(formatMetric(w.byId('keanu')!.box!, 'pm'), '+1');
+
+  // made shots: points are worked out from them
+  const shots = { ...line, points: 0, threes: 3, twos: 4, fts: 2 };
+  const ps = parseStatLineIssue({ number: 30, body: buildStatLineIssue(shots).body, created_at: 'x' })!;
+  assert.equal(ps.points, 3 * 3 + 4 * 2 + 2);
+  assert.ok(buildStatLineIssue(shots).title.includes('19 pts'));
+  assert.ok(statLineError({ ...shots, threes: 99 }));
+  const mixed = boxAverages([ps, parsed])!; // one game with made shots, one older game without
+  assert.deepEqual([mixed.tpg, mixed.twopg, mixed.ftpg], [3, 4, 2]);
+  const w2 = buildWorld({ sheets: [], people: [], games: [], lines: [parsed, { ...ps, id: 31, person: 'Rashid', threes: 5, twos: 1, fts: 0, points: 17 }] } as any);
+  const { statLeaders: sl } = await import('../src/lib/people.ts');
+  assert.deepEqual(sl(w2, '3pm').map((p) => p.person.name), ['Rashid']); // Keanu's game has no made shots, so he's not in this list
 }
 
 console.log('All tests passed ✔');

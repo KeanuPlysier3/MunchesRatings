@@ -7,6 +7,8 @@ import Layout from '../layouts/Layout.astro';
 
   <!-- one compact switch: OVR = ratings, the rest = game stats -->
   <div class="rank-by" id="mode" role="tablist" aria-label="Rank by"></div>
+  <!-- only when PTS is picked: total, threes, twos or free throws -->
+  <div class="rank-sub" id="sub-mode" role="tablist" aria-label="Which points" hidden></div>
   <p class="rank-note" id="sub"></p>
 
   <div id="root"><div class="skeleton tall"></div></div>
@@ -20,9 +22,16 @@ import Layout from '../layouts/Layout.astro';
 
   const $ = (id: string) => document.getElementById(id)!;
   const params = new URLSearchParams(location.search);
-  // ?by=ovr | ppg | pm | mpg | win
-  const OPTIONS: { key: 'ovr' | StatMetric; label: string }[] = [{ key: 'ovr', label: 'OVR' }, ...METRICS.map((m) => ({ key: m.key, label: m.short }))];
-  let by = (OPTIONS.find((o) => o.key === params.get('by'))?.key ?? 'ovr') as 'ovr' | StatMetric;
+  // ?by=ovr | ppg | 3pm | 2pm | ftm | pm | mpg | win
+  type By = 'ovr' | StatMetric;
+  const PTS = METRICS.filter((m) => m.group === 'pts');
+  const isPts = (k: By) => PTS.some((m) => m.key === k);
+  const MAIN: { key: By; label: string }[] = [
+    { key: 'ovr', label: 'OVR' },
+    { key: 'ppg', label: 'PTS' },
+    ...METRICS.filter((m) => !m.group).map((m) => ({ key: m.key, label: m.short })),
+  ];
+  let by = (['ovr', ...METRICS.map((m) => m.key)].includes(params.get('by') || '') ? params.get('by') : 'ovr') as By;
   let world: World | null = null;
 
   interface Entry {
@@ -64,8 +73,13 @@ import Layout from '../layouts/Layout.astro';
   }
 
   function render() {
-    $('mode').innerHTML = OPTIONS.map(
-      (o) => `<button type="button" role="tab" aria-selected="${o.key === by}" data-by="${o.key}">${esc(o.label)}</button>`,
+    $('mode').innerHTML = MAIN.map((o) => {
+      const on = o.key === by || (o.key === 'ppg' && isPts(by));
+      return `<button type="button" role="tab" aria-selected="${on}" data-by="${o.key}">${esc(o.label)}</button>`;
+    }).join('');
+    $('sub-mode').hidden = !isPts(by);
+    $('sub-mode').innerHTML = PTS.map(
+      (m) => `<button type="button" role="tab" aria-selected="${m.key === by}" data-by="${m.key}">${esc(m.short)}</button>`,
     ).join('');
     if (!world) return;
     const root = $('root');
@@ -87,6 +101,10 @@ import Layout from '../layouts/Layout.astro';
     const metric = by as StatMetric;
     const m = METRICS.find((x) => x.key === metric)!;
     $('sub').textContent = `${m.label}, from logged games`;
+    if (!statLeaders(world, metric).length && world.people.some((p) => p.box)) {
+      root.innerHTML = `<div class="empty"><b>No made shots logged yet.</b><span>Add your threes, twos and free throws when you log a game in your profile.</span></div>`;
+      return;
+    }
     const list = statLeaders(world, metric);
     if (!list.length) {
       root.innerHTML = `<div class="empty"><b>No games logged yet.</b><span>Tap your name at the top right and add a game in your profile.</span></div>`;
@@ -102,16 +120,20 @@ import Layout from '../layouts/Layout.astro';
     );
   }
 
-  $('mode').addEventListener('click', (e) => {
+  function pick(e: Event) {
     const b = (e.target as HTMLElement).closest('button');
     if (!b) return;
-    by = b.dataset.by as 'ovr' | StatMetric;
+    const next = b.dataset.by as By;
+    if (next === 'ppg' && isPts(by) && b.closest('#mode')) return; // PTS tapped again: keep the chosen points type
+    by = next;
     const u = new URL(location.href);
     if (by === 'ovr') u.searchParams.delete('by');
     else u.searchParams.set('by', by);
     history.replaceState(null, '', u);
     render();
-  });
+  }
+  $('mode').addEventListener('click', pick);
+  $('sub-mode').addEventListener('click', pick);
 
   render();
   fetchAll()
