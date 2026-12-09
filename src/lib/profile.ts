@@ -3,7 +3,7 @@ import { CATEGORIES, type Category } from './attributes.ts';
 import { createStatLine, fetchAll, hasToken, removeEntry, updateStatLine } from './api.ts';
 import { cardHTML, esc } from './card.ts';
 import { askName, getCreator, href } from './config.ts';
-import { averageRatings, overall, sameName, statLineError, type Player, type Ratings, type StatLine } from './model.ts';
+import { averageRatings, overall, sameName, statLineError, type BoxAverages, type Player, type Ratings, type StatLine } from './model.ts';
 import { avgCard, buildWorld, ranked, type PersonStats, type World } from './people.ts';
 import { slug } from './roster.ts';
 import { TIPS } from './tips.ts';
@@ -144,10 +144,10 @@ function body(world: World, p: PersonStats): string {
       <p class="me-sub center">${basisNote}</p>
       ${facts}
     </div>
+    ${gamesSection(p)}
     ${section('me-best', 'Your <span class="tag">best</span> stats', 'Your 5 highest attributes.', best)}
     ${section('me-work', 'Work <span class="tag tag-orange">on</span> this', 'Your 3 lowest attributes, with something to practise.', work)}
     ${gaps}
-    ${gamesSection(p)}
     ${section('me-raters', 'Rated <span class="tag">by</span>', `${p.sheets.length} stat sheet${p.sheets.length > 1 ? 's' : ''} about you.`, raters)}
     <a class="btn btn-line full" href="${href(`person/?id=${encodeURIComponent(p.person.id)}`)}">Open my player page</a>`;
 }
@@ -173,6 +173,23 @@ export function gameItem(l: StatLine, mine: boolean): string {
   </li>`;
 }
 
+/** Per-game averages: PTS, 3PT, 2PT, FT, MIN, +/- and the record. Used in the profile and on player pages. */
+export function perGameHTML(b: BoxAverages): string {
+  const cell = (v: string, label: string, hl = false) => `<div${hl ? ' class="hl"' : ''}><b>${v}</b><span>${label}</span></div>`;
+  const shots = b.tpg !== null;
+  return `<div class="per-game">
+      <div class="pg-grid">
+        ${cell(String(b.ppg), 'PTS', true)}
+        ${cell(shots ? String(b.tpg) : '–', '3PT')}
+        ${cell(shots ? String(b.twopg) : '–', '2PT')}
+        ${cell(shots ? String(b.ftpg) : '–', 'FT')}
+        ${cell(String(b.mpg), 'MIN')}
+        ${cell(signed(b.pm), '+/-')}
+      </div>
+      <p class="pg-record"><b>${b.wins}–${b.losses}</b> record · ${b.winPct}% wins · ${b.games} game${b.games > 1 ? 's' : ''}</p>
+    </div>`;
+}
+
 const stepper = (id: string, label: string, worth: string) => `<div class="stepper-row">
     <span class="st-label"><b>${label}</b><small>${worth}</small></span>
     <div class="stepper" data-for="${id}">
@@ -185,17 +202,7 @@ const stepper = (id: string, label: string, worth: string) => `<div class="stepp
 function gamesSection(p: PersonStats): string {
   const b = p.box;
   const me = getCreator();
-  const avgs = b
-    ? `<div class="box-avgs">
-        <div><b>${b.ppg}</b><span>PTS</span></div><div><b>${b.mpg}</b><span>MIN</span></div>
-        <div><b>${signed(b.pm)}</b><span>+/-</span></div><div><b>${b.wins}–${b.losses}</b><span>W–L</span></div>
-      </div>
-      ${
-        b.tpg !== null
-          ? `<p class="box-shots">Per game: <b>${b.tpg}</b> threes · <b>${b.twopg}</b> twos · <b>${b.ftpg}</b> free throws</p>`
-          : ''
-      }`
-    : '';
+  const avgs = b ? perGameHTML(b) : '';
   const form = `<form class="panel g-form" id="g-form" hidden autocomplete="off">
       <h4 class="g-title" id="g-title">New game</h4>
       <label class="field">Date<input type="date" id="g-date" value="${today()}" max="${today()}" /></label>
@@ -230,7 +237,7 @@ function gamesSection(p: PersonStats): string {
   return section(
     'my-games',
     'My <span class="tag tag-purple">games</span>',
-    b ? `Averages over ${b.games} game${b.games > 1 ? 's' : ''}.` : 'Log the games you played: made shots, minutes, plus-minus and the final score.',
+    b ? 'Your averages per game.' : 'Log the games you played: made shots, minutes, plus-minus and the final score.',
     `${avgs}<button type="button" class="btn btn-ink full" id="g-open">+ Add a game</button>${form}
      ${p.lines.length ? `<ul class="glog">${p.lines.map((l) => gameItem(l, sameName(l.loggedBy, me))).join('')}</ul>` : ''}`,
   );

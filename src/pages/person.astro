@@ -14,7 +14,7 @@ import Layout from '../layouts/Layout.astro';
   import { sameName } from '../lib/model.ts';
   import { avgCard, buildWorld, ranked, type PersonStats, type World } from '../lib/people.ts';
   import { renderOctagons } from '../lib/octagons.ts';
-  import { gameItem } from '../lib/profile.ts';
+  import { gameItem, perGameHTML } from '../lib/profile.ts';
 
   const root = document.getElementById('root')!;
   const params = new URLSearchParams(location.search);
@@ -65,19 +65,17 @@ import Layout from '../layouts/Layout.astro';
           }
         </div>
       </section>
-      ${me.avg ? `<h2 class="sec-title">Average <span class="tag">octagons</span></h2><div id="oct"></div>` : ''}
       ${
         me.box
-          ? `<h2 class="sec-title">Game <span class="tag tag-purple">stats</span></h2>
-             <div class="box-avgs">
-               <div><b>${me.box.ppg}</b><span>PTS</span></div><div><b>${me.box.mpg}</b><span>MIN</span></div>
-               <div><b>${me.box.pm > 0 ? '+' : ''}${me.box.pm}</b><span>+/-</span></div><div><b>${me.box.wins}–${me.box.losses}</b><span>W–L</span></div>
-             </div>
-             ${me.box.tpg !== null ? `<p class="box-shots">Per game: <b>${me.box.tpg}</b> threes · <b>${me.box.twopg}</b> twos · <b>${me.box.ftpg}</b> free throws</p>` : ''}
-             <p class="page-sub">Averages over ${me.box.games} game${me.box.games > 1 ? 's' : ''}.</p>
-             <ul class="glog">${me.lines.slice(0, 10).map((l) => gameItem(l, false)).join('')}</ul>`
+          ? `<h2 class="sec-title">Per <span class="tag tag-purple">game</span></h2>
+             ${perGameHTML(me.box)}
+             <details class="recent-games"><summary>Recent games (${me.lines.length})</summary>
+               <ul class="glog">${me.lines.slice(0, 10).map((l) => gameItem(l, false)).join('')}</ul>
+             </details>`
           : ''
       }
+      ${me.avg ? `<h2 class="sec-title">Average <span class="tag">octagons</span></h2><div id="oct"></div>` : ''}
+
       ${
         me.sheets.length
           ? `<h2 class="sec-title">Stat <span class="tag tag-orange">sheets</span></h2>
