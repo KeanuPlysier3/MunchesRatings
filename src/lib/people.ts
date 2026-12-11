@@ -153,7 +153,7 @@ export function avgCard(p: PersonStats): PlayerData {
 /** "−1 OVR for 2 recent 1v1 losses" (or '' when there is no penalty). */
 export function penaltyNote(p: PersonStats): string {
   if (!p.penalty || p.baseOvr === null || p.ovr === null || p.ovr === p.baseOvr) return '';
-  return `${p.ovr - p.baseOvr} OVR for ${p.recentLosses} recent 1v1 loss${p.recentLosses > 1 ? 'es' : ''}`;
+  return `−${p.baseOvr - p.ovr} OVR for ${p.recentLosses} recent 1v1 loss${p.recentLosses > 1 ? 'es' : ''}`;
 }
 
 /** Small round photo (or initials) in the person's tier colour. */
