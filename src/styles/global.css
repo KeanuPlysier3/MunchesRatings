@@ -647,8 +647,8 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 .ex-table .sum span, .ex-table .sum b { font-weight: 900; }
 .ex-table.defs > div { display: grid; gap: 2px; }
 .ex-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
-.tier-bar { display: flex; gap: 3px; height: 54px; }
-.tier-seg { min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 6px; border-radius: 10px; background: var(--bg); color: var(--fg, var(--ink)); line-height: 1.15; overflow: hidden; }
+.tier-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.tier-seg { min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 10px 2px; border-radius: 10px; background: var(--bg); color: var(--fg, var(--ink)); line-height: 1.15; overflow: hidden; }
 .tier-seg b { font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tier-seg small { font-size: 11px; font-weight: 700; opacity: .8; }
 .tier-seg.t-bronze { --bg: var(--orange); }

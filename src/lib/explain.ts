@@ -28,7 +28,7 @@ function ovrSection(): string {
     { from: 90, to: 99, name: 'Diamond', cls: 't-diamond' },
   ];
   const bar = tiers
-    .map((t) => `<span class="tier-seg ${t.cls}" style="flex:${t.to - t.from + 1}"><b>${t.name}</b><small>${t.from}${t.to === 99 ? '+' : '–' + t.to}</small></span>`)
+    .map((t) => `<span class="tier-seg ${t.cls}"><b>${t.name}</b><small>${t.from === 1 ? 'under 60' : t.to === 99 ? `${t.from}+` : `${t.from}–${t.to}`}</small></span>`)
     .join('');
   return `<p>Every stat sheet has <b>56 stats</b> (7 octagons × 8), each from 1 to ${MAX}. The OVR is the average of all 56, turned into a score out of 99, like NBA 2K and FIFA.</p>
     <div class="ex-formula"><span>average of 56 stats</span><i>÷ ${MAX} × 99</i><span>= OVR</span></div>
