@@ -29,8 +29,10 @@ Think of the site as a restaurant:
 10. **Rankings switch** = rank by **Ratings** (averaged stat sheets) or game stats in one switch: **OVR · PTS · +/- · MIN · WIN%**. Under PTS you can pick **Total · 3PT · 2PT · FT** (made per game).
    → `src/pages/rankings.astro`, `statLeaders` in `src/lib/people.ts`
 11. **The 1v1 tab** = log who played who and who won. The ladder uses Elo (like chess): everyone starts at 1000, beating someone ranked higher gives more points.
-   The chance to win also uses each player's **app rating** (every OVR point above or below the group average counts as 10 Elo), so beating a higher-rated player gives more points. **Losers penalty:** every 1v1 loss in your last 10 games takes 0.5 off your OVR (max −5); winning pushes old losses out.
-   → `src/pages/1v1.astro`, `src/lib/elo.ts` (`winChance`, `leaderboard`, `lossPenalty`)
+   Elo works like chess: start at 1000, **K = 40 for your first 10 1v1s, then 20** (FIDE does the same for new players). The chance to win also uses each player's **app rating**: every OVR point above or below the group average counts as 10 Elo (the same idea as FiveThirtyEight adding home-court points). **Cold streak:** in your last 10 1v1s each loss is −0.5 OVR and each win +0.5 back (max −5, never above your normal OVR).
+   → `src/pages/1v1.astro`, `src/lib/elo.ts` (`kFor`, `winChance`, `leaderboard`, `lossPenalty`)
+12. **How it works** = every ⓘ on the site opens one sheet that explains OVR, rankings, Elo, the chance to win, the cold streak and game stats, with examples calculated by the same code the site uses.
+   → `src/lib/explain.ts`
 
 ### Ratings
 
