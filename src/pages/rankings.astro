@@ -18,6 +18,7 @@ import Layout from '../layouts/Layout.astro';
   import { fetchAll } from '../lib/api.ts';
   import { esc } from '../lib/card.ts';
   import { href } from '../lib/config.ts';
+  import { why } from '../lib/explain.ts';
   import { avatar, buildWorld, formatMetric, METRICS, personHref, ranked, statLeaders, type PersonStats, type StatMetric, type World } from '../lib/people.ts';
 
   const $ = (id: string) => document.getElementById(id)!;
@@ -85,7 +86,7 @@ import Layout from '../layouts/Layout.astro';
     const root = $('root');
 
     if (by === 'ovr') {
-      $('sub').textContent = 'Average of all ratings per player';
+      $('sub').innerHTML = `Average of all ratings per player ${why('rankings')}`;
       const list = ranked(world);
       if (!list.length) {
         root.innerHTML = `<div class="empty"><b>Nobody has been rated yet.</b><a class="btn btn-lime" href="${href('create/')}">Rate a player</a></div>`;
@@ -100,7 +101,7 @@ import Layout from '../layouts/Layout.astro';
 
     const metric = by as StatMetric;
     const m = METRICS.find((x) => x.key === metric)!;
-    $('sub').textContent = `${m.label}, from logged games`;
+    $('sub').innerHTML = `${esc(m.label)}, from logged games ${why('stats')}`;
     if (!statLeaders(world, metric).length && world.people.some((p) => p.box)) {
       root.innerHTML = `<div class="empty"><b>No made shots logged yet.</b><span>Add your threes, twos and free throws when you log a game in your profile.</span></div>`;
       return;

@@ -78,6 +78,19 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
       </div>
     </dialog>
 
+    <dialog class="sheet sheet-full" id="help-sheet" aria-labelledby="help-title">
+      <div class="me-panel">
+        <div class="sheet-grip"></div>
+        <header class="me-top">
+          <h2 class="me-title" id="help-title">How it <span class="tag">works</span></h2>
+          <button type="button" class="me-close" id="help-close" aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+          </button>
+        </header>
+        <div class="help-body"></div>
+      </div>
+    </dialog>
+
     <dialog class="sheet" id="name-sheet">
       <form method="dialog" id="name-form">
         <div class="sheet-grip"></div>
@@ -94,6 +107,13 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
     <script>
       import { askName, getCreator } from '../lib/config.ts';
       import { openProfile } from '../lib/profile.ts';
+      import { initExplain } from '../lib/explain.ts';
+      initExplain();
+      const helpSheet = document.getElementById('help-sheet') as HTMLDialogElement;
+      document.getElementById('help-close')!.addEventListener('click', () => helpSheet.close());
+      helpSheet.addEventListener('click', (e) => {
+        if (e.target === helpSheet) helpSheet.close();
+      });
       const label = document.getElementById('me-name')!;
       const show = (n: string) => (label.textContent = n || 'Set your name');
       show(getCreator());

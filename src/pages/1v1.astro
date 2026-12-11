@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout title="1v1" active="1v1">
   <h1 class="page-title">1v1 <span class="tag tag-purple">ladder</span></h1>
-  <p class="page-sub">Beat stronger players for more Elo. Every loss costs 0.5 OVR, until you win it back.</p>
+  <p class="page-sub">Beat stronger players for more Elo. Losing streaks cost a little OVR. <button type="button" class="link" data-explain="elo">How it works</button></p>
 
   <form class="panel log" id="log" autocomplete="off">
     <h2>Log a <span class="tag">game</span></h2>
@@ -31,7 +31,7 @@ import Layout from '../layouts/Layout.astro';
     <p class="form-msg" id="msg" hidden></p>
   </form>
 
-  <h2 class="sec-title">The <span class="tag tag-orange">ladder</span></h2>
+  <h2 class="sec-title with-why">The <span class="tag tag-orange">ladder</span> <button type="button" class="why" data-explain="elo" aria-label="How does Elo work?"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button></h2>
   <ul class="rows" id="board"><li class="skeleton row-skel"></li><li class="skeleton row-skel"></li></ul>
 
   <h2 class="sec-title">Recent <span class="tag">games</span></h2>
@@ -45,6 +45,7 @@ import Layout from '../layouts/Layout.astro';
   import { avatar, buildWorld, personHref, type World } from '../lib/people.ts';
   import { slug } from '../lib/roster.ts';
   import { parseScore, START, winChance } from '../lib/elo.ts';
+  import { why } from '../lib/explain.ts';
   import type { Game } from '../lib/model.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -102,7 +103,7 @@ import Layout from '../layouts/Layout.astro';
     odds.hidden = false;
     odds.innerHTML = `<span class="odds-bar"><i style="width:${pctA}%"></i></span>
       <span class="odds-names"><b>${esc(A.person.name)} ${pctA}%</b><b>${100 - pctA}% ${esc(B.person.name)}</b></span>
-      <small>Chance to win, from Elo and app rating</small>`;
+      <small>Chance to win, from Elo and app rating ${why('odds')}</small>`;
   }
   pa.addEventListener('change', updateWinner);
   pb.addEventListener('change', updateWinner);

@@ -102,7 +102,7 @@ const lb = leaderboard(games);
 assert.equal(lb[0].id, 'rashid');
 assert.equal(lb[0].wins, 2);
 assert.equal(lb.find((r) => r.id === 'keanu')!.form.join(''), 'WLL');
-assert.ok(Math.abs(lb.reduce((s, r) => s + r.elo, 0) - START * 3) <= 1); // points move between players (±1 rounding)
+assert.equal(lb.find((r) => r.id === 'rashid')!.elo, 1038); // K=40 newcomer: +20 for an even win, then +18 as the favourite
 
 // profile analysis
 {
@@ -172,11 +172,16 @@ assert.ok(Math.abs(lb.reduce((s, r) => s + r.elo, 0) - START * 3) <= 1); // poin
   const eloOf = (rows: any[], id: string) => rows.find((r) => r.id === id).elo;
   assert.ok(eloOf(underdog, 'keanu') > eloOf(even, 'keanu') && eloOf(even, 'keanu') > eloOf(fav, 'keanu'));
   const losses = Array.from({ length: 14 }, (_, i) => ({ id: i + 1, a: 'Keanu', b: 'Rashid', winner: 'Rashid', score: '', loggedBy: 'k', playedAt: `2026-11-${String(i + 1).padStart(2, '0')}` }));
-  assert.deepEqual(lossPenalty(losses.slice(0, 2), 'keanu'), { losses: 2, penalty: 1 });
+  assert.equal(lossPenalty(losses.slice(0, 2), 'keanu').penalty, 1);
   assert.equal(lossPenalty(losses, 'keanu').penalty, 5); // capped, and only the last 10 count
   assert.equal(lossPenalty(losses, 'rashid').penalty, 0);
   const comeback = [...losses.slice(0, 3), ...Array.from({ length: 10 }, (_, i) => ({ id: 50 + i, a: 'Keanu', b: 'Rashid', winner: 'Keanu', score: '', loggedBy: 'k', playedAt: `2026-12-${String(i + 1).padStart(2, '0')}` }))];
   assert.equal(lossPenalty(comeback, 'keanu').penalty, 0); // 10 wins in a row push the old losses out
+  const mixedForm = [losses[0], losses[1], losses[2], { ...losses[3], winner: 'Keanu' }];
+  assert.equal(lossPenalty(mixedForm, 'keanu').penalty, 1); // 3 losses − 1 win = 2 × 0.5
+  const { kFor } = await import('../src/lib/elo.ts');
+  assert.equal(kFor(0), 40);
+  assert.equal(kFor(10), 20);
   assert.deepEqual(parseScore('21-15'), [21, 15]);
   assert.equal(parseScore('abc'), null);
 

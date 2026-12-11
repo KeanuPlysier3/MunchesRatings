@@ -6,7 +6,11 @@ import type { Game } from './model.ts';
 import { slug } from './roster.ts';
 
 export const START = 1000;
-const K = 32;
+/** Like FIDE chess: new players' ratings move faster, so they reach their real level sooner. */
+export const K_NEW = 40;
+export const K_NORMAL = 20;
+export const NEW_GAMES = 10; // K_NEW for your first this-many 1v1s
+export const kFor = (gamesPlayed: number) => (gamesPlayed < NEW_GAMES ? K_NEW : K_NORMAL);
 /** Every OVR point above/below the group average counts as this many Elo points in the odds. */
 export const OVR_WEIGHT = 10;
 
@@ -51,9 +55,10 @@ export function leaderboard(
     const b = row(g.b);
     const aWon = slug(g.winner) === a.id;
     const expectedA = winChance(a.elo, b.elo, ovrOf(a.id), ovrOf(b.id), avg);
-    const delta = K * ((aWon ? 1 : 0) - expectedA);
-    a.elo += delta;
-    b.elo -= delta;
+    // each player uses their own K (like FIDE), so a newcomer moves more than a regular
+    const scoreA = aWon ? 1 : 0;
+    a.elo += kFor(a.games) * (scoreA - expectedA);
+    b.elo += kFor(b.games) * (1 - scoreA - (1 - expectedA));
     a.games++;
     b.games++;
     (aWon ? a : b).wins++;
@@ -66,20 +71,23 @@ export function leaderboard(
     .sort((x, y) => y.elo - x.elo || y.wins - x.wins || x.name.localeCompare(y.name));
 }
 
-// ---------- losers penalty on the app rating ----------
-/** OVR points taken off per 1v1 loss… */
+// ---------- losers penalty on the app rating (a "cold streak", like 2K's rating updates) ----------
+/** Per 1v1 loss you lose this much OVR, and each win gives the same back… */
 export const LOSS_PENALTY = 0.5;
-/** …counting only the last this-many 1v1 games, so winning again makes it go away. */
+/** …counting only your last this-many 1v1 games… */
 export const PENALTY_WINDOW = 10;
+/** …never more than this, and never above your normal rating. */
 export const MAX_PENALTY = 5;
 
-export function lossPenalty(games: Game[], id: string): { losses: number; penalty: number } {
+export function lossPenalty(games: Game[], id: string): { losses: number; wins: number; penalty: number; recent: ('W' | 'L')[] } {
   const mine = games
     .filter((g) => slug(g.a) === id || slug(g.b) === id)
     .sort((x, y) => y.playedAt.localeCompare(x.playedAt) || y.id - x.id)
     .slice(0, PENALTY_WINDOW);
-  const losses = mine.filter((g) => slug(g.winner) !== id).length;
-  return { losses, penalty: Math.min(MAX_PENALTY, losses * LOSS_PENALTY) };
+  const recent = mine.map((g) => (slug(g.winner) === id ? 'W' : 'L') as 'W' | 'L');
+  const losses = recent.filter((r) => r === 'L').length;
+  const wins = recent.length - losses;
+  return { losses, wins, recent, penalty: Math.min(MAX_PENALTY, Math.max(0, (losses - wins) * LOSS_PENALTY)) };
 }
 
 /** "21-15" → [21, 15] (or null). */

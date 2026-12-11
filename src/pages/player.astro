@@ -13,6 +13,7 @@ import Layout from '../layouts/Layout.astro';
   import { getCreator, href } from '../lib/config.ts';
   import { overall, sameName, type Player } from '../lib/model.ts';
   import { renderOctagons } from '../lib/octagons.ts';
+  import { why } from '../lib/explain.ts';
   import { buildRoster, personIdOf } from '../lib/roster.ts';
 
   const root = document.getElementById('root')!;
@@ -59,7 +60,7 @@ import Layout from '../layouts/Layout.astro';
           ${other ? `<div class="legend"><span class="l-a">${esc(player.name)}</span><span class="l-b">${esc(other.name)}</span></div>` : ''}
         </div>
       </section>
-      <h2 class="sec-title">The <span class="tag">octagons</span></h2>
+      <h2 class="sec-title with-why">The <span class="tag">octagons</span> ${why('ovr')}</h2>
       <div id="oct"></div>
       <p class="source">Saved as <a href="${esc(player.url)}" target="_blank" rel="noopener">GitHub issue #${player.id}</a></p>`;
 

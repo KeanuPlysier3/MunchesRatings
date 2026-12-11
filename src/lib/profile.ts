@@ -7,6 +7,7 @@ import { averageRatings, overall, sameName, statLineError, type BoxAverages, typ
 import { avgCard, buildWorld, penaltyNote, ranked, type PersonStats, type World } from './people.ts';
 import { slug } from './roster.ts';
 import { TIPS } from './tips.ts';
+import { why } from './explain.ts';
 
 export interface AttrScore {
   cat: Category;
@@ -82,7 +83,7 @@ function body(world: World, p: PersonStats): string {
   const e = p.elo;
   const facts = `<div class="facts">
       <div class="fact lime"><b>${rank ? `#${rank}` : '–'}</b><span>Ranking</span></div>
-      <div class="fact orange"><b>${e ? e.elo : '–'}</b><span>1v1 Elo</span></div>
+      <div class="fact orange"><b>${e ? e.elo : '–'}</b><span>1v1 Elo ${why('elo')}</span></div>
       <div class="fact purple"><b>${e ? `${e.wins}–${e.losses}` : '0–0'}</b><span>1v1 W–L</span></div>
     </div>`;
 
@@ -141,8 +142,8 @@ function body(world: World, p: PersonStats): string {
   return `
     <div class="me-hero">
       <div class="me-card">${cardHTML(avgCard({ ...p, avg: a.avg }), { large: true, ovr: a.basis === 'others' ? undefined : p.ovr ?? undefined, meta: a.basis === 'others' ? 'How others see you' : 'Your own rating' })}</div>
-      <p class="me-sub center">${basisNote}</p>
-      ${penaltyNote(p) ? `<p class="penalty-note">Your ranking OVR is ${p.ovr}: ${esc(penaltyNote(p))}. Win 1v1s to get it back.</p>` : ''}
+      <p class="me-sub center">${basisNote} ${why('ovr')}</p>
+      ${penaltyNote(p) ? `<p class="penalty-note">Your ranking OVR is ${p.ovr}: ${esc(penaltyNote(p))}. Win 1v1s to get it back. ${why('form')}</p>` : ''}
       ${facts}
     </div>
     ${gamesSection(p)}
@@ -150,7 +151,8 @@ function body(world: World, p: PersonStats): string {
     ${section('me-work', 'Work <span class="tag tag-orange">on</span> this', 'Your 3 lowest attributes, with something to practise.', work)}
     ${gaps}
     ${section('me-raters', 'Rated <span class="tag">by</span>', `${p.sheets.length} stat sheet${p.sheets.length > 1 ? 's' : ''} about you.`, raters)}
-    <a class="btn btn-line full" href="${href(`person/?id=${encodeURIComponent(p.person.id)}`)}">Open my player page</a>`;
+    <a class="btn btn-line full" href="${href(`person/?id=${encodeURIComponent(p.person.id)}`)}">Open my player page</a>
+    <button type="button" class="btn btn-line full" data-explain="">How is everything calculated?</button>`;
 }
 
 // ---------- my games (points, minutes, +/-, final score) ----------
@@ -238,7 +240,7 @@ function gamesSection(p: PersonStats): string {
   return section(
     'my-games',
     'My <span class="tag tag-purple">games</span>',
-    b ? 'Your averages per game.' : 'Log the games you played: made shots, minutes, plus-minus and the final score.',
+    b ? `Your averages per game. ${why('stats')}` : `Log the games you played: made shots, minutes, plus-minus and the final score. ${why('stats')}`,
     `${avgs}<button type="button" class="btn btn-ink full" id="g-open">+ Add a game</button>${form}
      ${p.lines.length ? `<ul class="glog">${p.lines.map((l) => gameItem(l, sameName(l.loggedBy, me))).join('')}</ul>` : ''}`,
   );

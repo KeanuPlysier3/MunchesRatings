@@ -14,6 +14,7 @@ export interface PersonStats {
   baseOvr: number | null; // straight average of the stat sheets
   penalty: number; // OVR points taken off for recent 1v1 losses
   recentLosses: number; // 1v1 losses in the last 10 games
+  recentWins: number; // 1v1 wins in the last 10 games
   photo: string; // newest photo anyone uploaded
   position: string; // most used position
   raters: string[];
@@ -66,10 +67,10 @@ export function buildWorld(data: AllData): World {
       avg,
       ...(() => {
         const exact = exactOvr.get(person.id);
-        const { losses, penalty } = lossPenalty(data.games, person.id);
-        if (exact === undefined || !avg) return { ovr: null, baseOvr: null, penalty: 0, recentLosses: losses };
+        const { losses, wins, penalty } = lossPenalty(data.games, person.id);
+        if (exact === undefined || !avg) return { ovr: null, baseOvr: null, penalty: 0, recentLosses: losses, recentWins: wins };
         const base = overall(avg);
-        return { ovr: Math.max(1, Math.min(99, Math.round(exact - penalty))), baseOvr: base, penalty, recentLosses: losses };
+        return { ovr: Math.max(1, Math.min(99, Math.round(exact - penalty))), baseOvr: base, penalty, recentLosses: losses, recentWins: wins };
       })(),
       photo: sheets.find((s) => s.photo)?.photo || '',
       position,
@@ -153,7 +154,9 @@ export function avgCard(p: PersonStats): PlayerData {
 /** "−1 OVR for 2 recent 1v1 losses" (or '' when there is no penalty). */
 export function penaltyNote(p: PersonStats): string {
   if (!p.penalty || p.baseOvr === null || p.ovr === null || p.ovr === p.baseOvr) return '';
-  return `−${p.baseOvr - p.ovr} OVR for ${p.recentLosses} recent 1v1 loss${p.recentLosses > 1 ? 'es' : ''}`;
+  const l = `${p.recentLosses} loss${p.recentLosses === 1 ? '' : 'es'}`;
+  const w = `${p.recentWins} win${p.recentWins === 1 ? '' : 's'}`;
+  return `−${p.baseOvr - p.ovr} OVR cold streak (${l}, ${w} in the last 10 1v1s)`;
 }
 
 /** Small round photo (or initials) in the person's tier colour. */
