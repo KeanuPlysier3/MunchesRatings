@@ -593,3 +593,17 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 .recent-games summary::-webkit-details-marker { display: none; }
 .recent-games summary::after { content: '+'; float: right; font-size: 20px; line-height: 1; }
 .recent-games[open] summary::after { content: '–'; }
+
+/* ---------- losers penalty note ---------- */
+.penalty-note { margin: 10px auto 0; max-width: 300px; text-align: center; font-size: 13px; font-weight: 700; color: #a3471b; }
+
+/* ---------- 1v1: score fields + win chances ---------- */
+.log-score { margin-top: 18px; }
+.log-score .fs input { background: var(--cream); font-size: 18px; }
+.log-score .fs label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.odds { display: grid; gap: 6px; margin: 16px 0 0; }
+.odds-bar { display: block; height: 10px; border-radius: 99px; background: var(--orange); overflow: hidden; }
+.odds-bar i { display: block; height: 100%; background: var(--lime); border-right: 2px solid var(--white); }
+.odds-names { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.odds-names b { font-weight: 800; }
+.odds small { color: var(--muted); font-weight: 600; font-size: 12px; text-align: center; }

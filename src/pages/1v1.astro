@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout title="1v1" active="1v1">
   <h1 class="page-title">1v1 <span class="tag tag-purple">ladder</span></h1>
-  <p class="page-sub">Log who you played and who won. Beating someone ranked higher gives more points (Elo).</p>
+  <p class="page-sub">Log who you played and who won. Beating someone who's stronger (in Elo and in app rating) gives more points. Every loss also costs 0.5 OVR, until you win it back.</p>
 
   <form class="panel log" id="log" autocomplete="off">
     <h2>Log a <span class="tag">game</span></h2>
@@ -13,12 +13,20 @@ import Layout from '../layouts/Layout.astro';
       <span class="vs">VS</span>
       <select id="pb" aria-label="Player 2"></select>
     </div>
+    <p class="odds" id="odds" hidden></p>
+    <div class="field log-score">
+      <span class="lbl">Score <span class="opt">(optional, picks the winner for you)</span></span>
+      <div class="fs">
+        <label><span id="sa-label">Player 1</span><input id="sa" type="number" inputmode="numeric" min="0" max="999" placeholder="0" /></label>
+        <span class="fs-dash">–</span>
+        <label><span id="sb-label">Player 2</span><input id="sb" type="number" inputmode="numeric" min="0" max="999" placeholder="0" /></label>
+      </div>
+    </div>
     <p class="label">Who won?</p>
     <div class="seg two-way" id="winner">
       <button type="button" data-side="a">Player 1</button>
       <button type="button" data-side="b">Player 2</button>
     </div>
-    <label class="field"><span class="lbl">Score <span class="opt">(optional)</span></span><input id="score" maxlength="12" inputmode="numeric" placeholder="e.g. 21-15" /></label>
     <button class="btn btn-lime full" type="submit" id="save">Save game</button>
     <p class="form-msg" id="msg" hidden></p>
   </form>
@@ -36,6 +44,7 @@ import Layout from '../layouts/Layout.astro';
   import { askName, getCreator, href } from '../lib/config.ts';
   import { avatar, buildWorld, personHref, type World } from '../lib/people.ts';
   import { slug } from '../lib/roster.ts';
+  import { parseScore, START, winChance } from '../lib/elo.ts';
   import type { Game } from '../lib/model.ts';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -55,11 +64,45 @@ import Layout from '../layouts/Layout.astro';
     updateWinner();
   }
 
+  const sa = $<HTMLInputElement>('sa');
+  const sb = $<HTMLInputElement>('sb');
+
   function updateWinner() {
     const btns = $('winner').querySelectorAll('button');
     btns[0].textContent = pa.value || 'Player 1';
     btns[1].textContent = pb.value || 'Player 2';
+    $('sa-label').textContent = pa.value || 'Player 1';
+    $('sb-label').textContent = pb.value || 'Player 2';
     btns.forEach((b) => b.classList.toggle('on', b.dataset.side === side));
+    updateOdds();
+  }
+  // both scores filled in → the higher score wins
+  function scoreWinner() {
+    if (sa.value === '' || sb.value === '') return;
+    const a = Number(sa.value);
+    const b = Number(sb.value);
+    if (a !== b) side = a > b ? 'a' : 'b';
+    updateWinner();
+  }
+  sa.addEventListener('input', scoreWinner);
+  sb.addEventListener('input', scoreWinner);
+
+  // "Keanu 42% · Rashid 58%" before saving
+  function updateOdds() {
+    const odds = $('odds');
+    const A = world && world.byId(slug(pa.value));
+    const B = world && world.byId(slug(pb.value));
+    if (!A || !B || A.person.id === B.person.id) return void (odds.hidden = true);
+    // same "average" as the ladder: everyone who played a 1v1 (plus these two)
+    const ids = new Set([...world.board.map((r) => r.id), A.person.id, B.person.id]);
+    const rated = [...ids].map((id) => world.byId(id)?.baseOvr ?? null).filter((v): v is number => v !== null);
+    const avg = rated.length ? rated.reduce((x, y) => x + y, 0) / rated.length : 0;
+    const chance = winChance(A.elo?.elo ?? START, B.elo?.elo ?? START, A.baseOvr, B.baseOvr, avg);
+    const pctA = Math.round(chance * 100);
+    odds.hidden = false;
+    odds.innerHTML = `<span class="odds-bar"><i style="width:${pctA}%"></i></span>
+      <span class="odds-names"><b>${esc(A.person.name)} ${pctA}%</b><b>${100 - pctA}% ${esc(B.person.name)}</b></span>
+      <small>Chance to win, from Elo and app rating</small>`;
   }
   pa.addEventListener('change', updateWinner);
   pb.addEventListener('change', updateWinner);
@@ -92,7 +135,9 @@ import Layout from '../layouts/Layout.astro';
       .map((g) => {
         const loser = slug(g.winner) === slug(g.a) ? g.b : g.a;
         const when = new Date(g.playedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-        return `<li><b>${esc(nameOf(g.winner))}</b> beat <b>${esc(nameOf(loser))}</b>${g.score ? ` <span class="score">${esc(g.score)}</span>` : ''}<small>${when} · logged by ${esc(g.loggedBy)}</small></li>`;
+        const sc = parseScore(g.score);
+        const shown = sc ? `${Math.max(...sc)}–${Math.min(...sc)}` : g.score;
+        return `<li><b>${esc(nameOf(g.winner))}</b> beat <b>${esc(nameOf(loser))}</b>${shown ? ` <span class="score">${esc(shown)}</span>` : ''}<small>${when} · logged by ${esc(g.loggedBy)}</small></li>`;
       })
       .join('');
   }
@@ -103,7 +148,12 @@ import Layout from '../layouts/Layout.astro';
     msg.hidden = false;
     if (!pa.value || !pb.value) return void (msg.innerHTML = '<span class="error">Pick both players.</span>');
     if (slug(pa.value) === slug(pb.value)) return void (msg.innerHTML = '<span class="error">Pick two different players.</span>');
-    if (!side) return void (msg.innerHTML = '<span class="error">Tap who won.</span>');
+    if (!side) return void (msg.innerHTML = '<span class="error">Tap who won, or fill in the score.</span>');
+    const oneScore = (sa.value === '') !== (sb.value === '');
+    if (oneScore) return void (msg.innerHTML = '<span class="error">Fill in both scores, or leave both empty.</span>');
+    if (sa.value !== '' && Number(sa.value) === Number(sb.value)) return void (msg.innerHTML = '<span class="error">A 1v1 can\'t end in a draw.</span>');
+    if (sa.value !== '' && (Number(sa.value) > Number(sb.value)) !== (side === 'a'))
+      return void (msg.innerHTML = '<span class="error">The winner doesn\'t match the score.</span>');
     const me = await askName();
     if (!me) return void (msg.innerHTML = '<span class="error">Set your name first, so everyone can see who logged it.</span>');
     const btn = $<HTMLButtonElement>('save');
@@ -114,7 +164,7 @@ import Layout from '../layouts/Layout.astro';
         a: pa.value,
         b: pb.value,
         winner: side === 'a' ? pa.value : pb.value,
-        score: $<HTMLInputElement>('score').value.trim(),
+        score: sa.value !== '' ? `${Number(sa.value)}-${Number(sb.value)}` : '',
         loggedBy: me,
       });
       if (res.mode === 'url') {
@@ -124,7 +174,8 @@ import Layout from '../layouts/Layout.astro';
         msg.innerHTML = 'Game saved!';
         side = '';
         pb.value = '';
-        $<HTMLInputElement>('score').value = '';
+        sa.value = '';
+        sb.value = '';
         await load(true);
       }
     } catch (err) {

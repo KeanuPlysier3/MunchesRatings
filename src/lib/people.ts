@@ -1,7 +1,8 @@
 // Combines all stat sheets + 1v1s per real person.
 import type { AllData } from './api.ts';
 import { esc, initials } from './card.ts';
-import { leaderboard, type EloRow } from './elo.ts';
+import { leaderboard, lossPenalty, type EloRow } from './elo.ts';
+import { CATEGORIES, MAX } from './attributes.ts';
 import { averageRatings, boxAverages, overall, tier, type BoxAverages, type Player, type PlayerData, type Ratings, type StatLine } from './model.ts';
 import { buildRoster, personIdOf, slug, type Person } from './roster.ts';
 
@@ -9,7 +10,10 @@ export interface PersonStats {
   person: Person;
   sheets: Player[]; // every sheet about this person, newest first
   avg: Ratings | null; // average of all sheets (null = nobody rated them yet)
-  ovr: number | null;
+  ovr: number | null; // app rating used everywhere: base rating minus the 1v1 losers penalty
+  baseOvr: number | null; // straight average of the stat sheets
+  penalty: number; // OVR points taken off for recent 1v1 losses
+  recentLosses: number; // 1v1 losses in the last 10 games
   photo: string; // newest photo anyone uploaded
   position: string; // most used position
   raters: string[];
@@ -30,7 +34,6 @@ export function buildWorld(data: AllData): World {
   const lines = data.lines || [];
   const roster = buildRoster(data.sheets, data.people, data.games, lines.map((l) => l.person));
   const nameOf = (id: string, fallback: string) => roster.find((p) => p.id === id)?.name ?? fallback;
-  const board = leaderboard(data.games, nameOf);
   const groups = new Map<string, Player[]>();
   const unlinked: Player[] = [];
   for (const s of data.sheets) {
@@ -42,6 +45,15 @@ export function buildWorld(data: AllData): World {
     if (!groups.has(id)) groups.set(id, []);
     groups.get(id)!.push(s);
   }
+  // app rating before any penalty, on the 1–99 scale (not rounded yet)
+  const exactOvr = new Map<string, number>();
+  for (const [id, list] of groups) {
+    const avg = averageRatings(list.map((s) => s.ratings));
+    const all = CATEGORIES.flatMap((c) => avg[c.key]);
+    exactOvr.set(id, (all.reduce((a, b) => a + b, 0) / all.length / MAX) * 99);
+  }
+  // the 1v1 odds use the base app rating (so a loss doesn't make your next loss cheaper)
+  const board = leaderboard(data.games, nameOf, (id) => exactOvr.get(id) ?? null);
   const people = roster.map((person): PersonStats => {
     const sheets = (groups.get(person.id) || []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const avg = sheets.length ? averageRatings(sheets.map((s) => s.ratings)) : null;
@@ -52,7 +64,13 @@ export function buildWorld(data: AllData): World {
       person,
       sheets,
       avg,
-      ovr: avg ? overall(avg) : null,
+      ...(() => {
+        const exact = exactOvr.get(person.id);
+        const { losses, penalty } = lossPenalty(data.games, person.id);
+        if (exact === undefined || !avg) return { ovr: null, baseOvr: null, penalty: 0, recentLosses: losses };
+        const base = overall(avg);
+        return { ovr: Math.max(1, Math.min(99, Math.round(exact - penalty))), baseOvr: base, penalty, recentLosses: losses };
+      })(),
       photo: sheets.find((s) => s.photo)?.photo || '',
       position,
       raters: [...new Set(sheets.map((s) => s.creator))],
@@ -130,6 +148,12 @@ export function avgCard(p: PersonStats): PlayerData {
     photo: p.photo,
     ratings: p.avg!,
   };
+}
+
+/** "−1 OVR for 2 recent 1v1 losses" (or '' when there is no penalty). */
+export function penaltyNote(p: PersonStats): string {
+  if (!p.penalty || p.baseOvr === null || p.ovr === null || p.ovr === p.baseOvr) return '';
+  return `${p.ovr - p.baseOvr} OVR for ${p.recentLosses} recent 1v1 loss${p.recentLosses > 1 ? 'es' : ''}`;
 }
 
 /** Small round photo (or initials) in the person's tier colour. */

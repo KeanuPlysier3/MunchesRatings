@@ -92,7 +92,7 @@ import Layout from '../layouts/Layout.astro';
         return;
       }
       root.innerHTML = podiumAndList(
-          list.map((p) => ({ p, value: String(p.ovr), sub: `${p.sheets.length} rating${p.sheets.length > 1 ? 's' : ''}${p.position ? ` · ${p.position}` : ''}` })),
+          list.map((p) => ({ p, value: String(p.ovr), sub: `${p.sheets.length} rating${p.sheets.length > 1 ? 's' : ''}${p.penalty && p.ovr !== p.baseOvr ? ` · ${p.ovr! - p.baseOvr!} 1v1` : p.position ? ` · ${p.position}` : ''}` })),
         'OVR',
       );
       return;

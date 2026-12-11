@@ -4,7 +4,7 @@ import { createStatLine, fetchAll, hasToken, removeEntry, updateStatLine } from 
 import { cardHTML, esc } from './card.ts';
 import { askName, getCreator, href } from './config.ts';
 import { averageRatings, overall, sameName, statLineError, type BoxAverages, type Player, type Ratings, type StatLine } from './model.ts';
-import { avgCard, buildWorld, ranked, type PersonStats, type World } from './people.ts';
+import { avgCard, buildWorld, penaltyNote, ranked, type PersonStats, type World } from './people.ts';
 import { slug } from './roster.ts';
 import { TIPS } from './tips.ts';
 
@@ -140,8 +140,9 @@ function body(world: World, p: PersonStats): string {
 
   return `
     <div class="me-hero">
-      <div class="me-card">${cardHTML(avgCard({ ...p, avg: a.avg }), { large: true, meta: a.basis === 'others' ? 'How others see you' : 'Your own rating' })}</div>
+      <div class="me-card">${cardHTML(avgCard({ ...p, avg: a.avg }), { large: true, ovr: a.basis === 'others' ? undefined : p.ovr ?? undefined, meta: a.basis === 'others' ? 'How others see you' : 'Your own rating' })}</div>
       <p class="me-sub center">${basisNote}</p>
+      ${penaltyNote(p) ? `<p class="penalty-note">Your ranking OVR is ${p.ovr}: ${esc(penaltyNote(p))}. Win 1v1s to get it back.</p>` : ''}
       ${facts}
     </div>
     ${gamesSection(p)}

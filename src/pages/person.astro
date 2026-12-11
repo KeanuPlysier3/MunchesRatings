@@ -12,7 +12,7 @@ import Layout from '../layouts/Layout.astro';
   import { cardHTML, esc } from '../lib/card.ts';
   import { getCreator, href } from '../lib/config.ts';
   import { sameName } from '../lib/model.ts';
-  import { avgCard, buildWorld, ranked, type PersonStats, type World } from '../lib/people.ts';
+  import { avgCard, buildWorld, penaltyNote, ranked, type PersonStats, type World } from '../lib/people.ts';
   import { renderOctagons } from '../lib/octagons.ts';
   import { gameItem, perGameHTML } from '../lib/profile.ts';
 
@@ -46,7 +46,7 @@ import Layout from '../layouts/Layout.astro';
       <section class="player-top">
         <div class="player-card">${
           me.avg
-            ? cardHTML(avgCard(me), { large: true, meta: `Average of ${me.sheets.length} rating${me.sheets.length > 1 ? 's' : ''}` })
+            ? cardHTML(avgCard(me), { large: true, ovr: me.ovr ?? undefined, meta: `Average of ${me.sheets.length} rating${me.sheets.length > 1 ? 's' : ''}` }) + (penaltyNote(me) ? `<p class="penalty-note">Base ${me.baseOvr} · ${esc(penaltyNote(me))}</p>` : '')
             : `<div class="empty"><b>${esc(me.person.name)} hasn't been rated yet.</b><a class="btn btn-lime" href="${rateHref}">Rate ${esc(me.person.name)}</a></div>`
         }</div>
         <div class="player-info">

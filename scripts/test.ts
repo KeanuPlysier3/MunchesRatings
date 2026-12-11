@@ -160,4 +160,34 @@ assert.ok(Math.abs(lb.reduce((s, r) => s + r.elo, 0) - START * 3) <= 1); // poin
   assert.deepEqual(sl(w2, '3pm').map((p) => p.person.name), ['Rashid']); // Keanu's game has no made shots, so he's not in this list
 }
 
+// app rating in the odds + losers penalty
+{
+  const { leaderboard: lb2, winChance, lossPenalty, parseScore } = await import('../src/lib/elo.ts');
+  assert.equal(winChance(1000, 1000), 0.5);
+  assert.ok(winChance(1000, 1000, 70, 60, 65) > 0.6); // 10 OVR better → favourite
+  const g1 = [{ id: 1, a: 'Keanu', b: 'Rashid', winner: 'Keanu', score: '', loggedBy: 'k', playedAt: '2026-12-01' }];
+  const even = lb2(g1);
+  const underdog = lb2(g1, undefined, (id) => (id === 'keanu' ? 55 : 75)); // Keanu much lower rated in the app, still wins
+  const fav = lb2(g1, undefined, (id) => (id === 'keanu' ? 75 : 55)); // Keanu was the favourite
+  const eloOf = (rows: any[], id: string) => rows.find((r) => r.id === id).elo;
+  assert.ok(eloOf(underdog, 'keanu') > eloOf(even, 'keanu') && eloOf(even, 'keanu') > eloOf(fav, 'keanu'));
+  const losses = Array.from({ length: 14 }, (_, i) => ({ id: i + 1, a: 'Keanu', b: 'Rashid', winner: 'Rashid', score: '', loggedBy: 'k', playedAt: `2026-11-${String(i + 1).padStart(2, '0')}` }));
+  assert.deepEqual(lossPenalty(losses.slice(0, 2), 'keanu'), { losses: 2, penalty: 1 });
+  assert.equal(lossPenalty(losses, 'keanu').penalty, 5); // capped, and only the last 10 count
+  assert.equal(lossPenalty(losses, 'rashid').penalty, 0);
+  const comeback = [...losses.slice(0, 3), ...Array.from({ length: 10 }, (_, i) => ({ id: 50 + i, a: 'Keanu', b: 'Rashid', winner: 'Keanu', score: '', loggedBy: 'k', playedAt: `2026-12-${String(i + 1).padStart(2, '0')}` }))];
+  assert.equal(lossPenalty(comeback, 'keanu').penalty, 0); // 10 wins in a row push the old losses out
+  assert.deepEqual(parseScore('21-15'), [21, 15]);
+  assert.equal(parseScore('abc'), null);
+
+  // penalty shows up in the world
+  const { buildWorld: bw } = await import('../src/lib/people.ts');
+  const r = emptyRatings();
+  const sheet = { creator: 'Niels', name: 'Keanu', person: 'Keanu', position: 'SG', number: '', team: '', photo: '', ratings: r, id: 1, url: '', createdAt: '2026-12-01', updatedAt: '' };
+  const w = bw({ sheets: [sheet], people: [], games: losses.slice(0, 4), lines: [] } as any);
+  const k = w.byId('keanu')!;
+  assert.equal(k.baseOvr, 50);
+  assert.equal(k.ovr, 48); // 4 losses × 0.5
+}
+
 console.log('All tests passed ✔');

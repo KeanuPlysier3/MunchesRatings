@@ -29,8 +29,8 @@ function nameSize(name: string): string {
   return longest > 11 ? ' xlong' : longest > 8 ? ' long' : '';
 }
 
-export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean; meta?: string } = {}): string {
-  const ovr = overall(p.ratings);
+export function cardHTML(p: PlayerData, opts: { href?: string; large?: boolean; meta?: string; ovr?: number } = {}): string {
+  const ovr = opts.ovr ?? overall(p.ratings);
   const t = tier(ovr);
   const tag = opts.href ? 'a' : 'div';
   const hrefAttr = opts.href ? ` href="${esc(opts.href)}"` : '';
