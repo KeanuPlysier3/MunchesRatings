@@ -5,10 +5,12 @@ import Layout from '../layouts/Layout.astro';
 <Layout title="Rankings" active="rankings">
   <h1 class="page-title">The <span class="tag tag-orange">rankings</span></h1>
 
-  <!-- one compact switch: OVR = ratings, the rest = game stats -->
-  <div class="rank-by" id="mode" role="tablist" aria-label="Rank by"></div>
-  <!-- only when PTS is picked: total, threes, twos or free throws -->
-  <div class="rank-sub" id="sub-mode" role="tablist" aria-label="Which points" hidden></div>
+  <!-- three choices: app rating, 1v1 Elo, or game stats (with one dropdown) -->
+  <div class="rank-by three" id="mode" role="tablist" aria-label="Rank by"></div>
+  <label class="rank-pick" id="pick-wrap" hidden>
+    <span class="visually-hidden">Rank games by</span>
+    <select id="pick"></select>
+  </label>
   <p class="rank-note" id="sub"></p>
 
   <div id="root"><div class="skeleton tall"></div></div>
@@ -23,16 +25,17 @@ import Layout from '../layouts/Layout.astro';
 
   const $ = (id: string) => document.getElementById(id)!;
   const params = new URLSearchParams(location.search);
-  // ?by=ovr | ppg | 3pm | 2pm | ftm | pm | mpg | win
-  type By = 'ovr' | StatMetric;
-  const PTS = METRICS.filter((m) => m.group === 'pts');
-  const isPts = (k: By) => PTS.some((m) => m.key === k);
-  const MAIN: { key: By; label: string }[] = [
-    { key: 'ovr', label: 'OVR' },
-    { key: 'ppg', label: 'PTS' },
-    ...METRICS.filter((m) => !m.group).map((m) => ({ key: m.key, label: m.short })),
+
+  // ?by=ovr | elo | ppg | 3pm | 2pm | ftm | pm | mpg | win
+  type Mode = 'ovr' | 'elo' | 'games';
+  const MODES: { key: Mode; label: string }[] = [
+    { key: 'ovr', label: 'Rating' },
+    { key: 'elo', label: '1v1' },
+    { key: 'games', label: 'Games' },
   ];
-  let by = (['ovr', ...METRICS.map((m) => m.key)].includes(params.get('by') || '') ? params.get('by') : 'ovr') as By;
+  const fromUrl = params.get('by') || 'ovr';
+  let mode: Mode = fromUrl === 'elo' ? 'elo' : METRICS.some((m) => m.key === fromUrl) ? 'games' : 'ovr';
+  let metric: StatMetric = (METRICS.find((m) => m.key === fromUrl)?.key as StatMetric) || 'ppg';
   let world: World | null = null;
 
   interface Entry {
@@ -73,68 +76,80 @@ import Layout from '../layouts/Layout.astro';
     return `<section class="podium">${podium}</section>${rest ? `<ul class="rows">${rest}</ul>` : ''}`;
   }
 
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
   function render() {
-    $('mode').innerHTML = MAIN.map((o) => {
-      const on = o.key === by || (o.key === 'ppg' && isPts(by));
-      return `<button type="button" role="tab" aria-selected="${on}" data-by="${o.key}">${esc(o.label)}</button>`;
-    }).join('');
-    $('sub-mode').hidden = !isPts(by);
-    $('sub-mode').innerHTML = PTS.map(
-      (m) => `<button type="button" role="tab" aria-selected="${m.key === by}" data-by="${m.key}">${esc(m.short)}</button>`,
+    $('mode').innerHTML = MODES.map(
+      (m) => `<button type="button" role="tab" aria-selected="${m.key === mode}" data-mode="${m.key}">${m.label}</button>`,
     ).join('');
+    $('pick-wrap').hidden = mode !== 'games';
+    $('pick').innerHTML = METRICS.map((m) => `<option value="${m.key}" ${m.key === metric ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
     if (!world) return;
     const root = $('root');
 
-    if (by === 'ovr') {
-      $('sub').innerHTML = `Average of all ratings per player ${why('rankings')}`;
+    if (mode === 'ovr') {
+      $('sub').innerHTML = `Average of everyone's ratings ${why('rankings')}`;
       const list = ranked(world);
-      if (!list.length) {
-        root.innerHTML = `<div class="empty"><b>Nobody has been rated yet.</b><a class="btn btn-lime" href="${href('create/')}">Rate a player</a></div>`;
-        return;
-      }
-      root.innerHTML = podiumAndList(
-          list.map((p) => ({ p, value: String(p.ovr), sub: `${p.sheets.length} rating${p.sheets.length > 1 ? 's' : ''}${p.penalty && p.ovr !== p.baseOvr ? ` · −${p.baseOvr! - p.ovr!} from 1v1s` : p.position ? ` · ${p.position}` : ''}` })),
-        'OVR',
-      );
+      root.innerHTML = list.length
+        ? podiumAndList(
+            list.map((p) => ({
+              p,
+              value: String(p.ovr),
+              sub: p.penalty && p.ovr !== p.baseOvr ? `${plural(p.sheets.length, 'rating')} · −${p.baseOvr! - p.ovr!} cold` : plural(p.sheets.length, 'rating'),
+            })),
+            'OVR',
+          )
+        : `<div class="empty"><b>Nobody has been rated yet.</b><a class="btn btn-lime" href="${href('create/')}">Rate a player</a></div>`;
       return;
     }
 
-    const metric = by as StatMetric;
-    const m = METRICS.find((x) => x.key === metric)!;
-    $('sub').innerHTML = `${esc(m.label)}, from logged games ${why('stats')}`;
-    if (!statLeaders(world, metric).length && world.people.some((p) => p.box)) {
-      root.innerHTML = `<div class="empty"><b>No made shots logged yet.</b><span>Add your threes, twos and free throws when you log a game in your profile.</span></div>`;
+    if (mode === 'elo') {
+      $('sub').innerHTML = `1v1 Elo, everyone starts at 1000 ${why('elo')}`;
+      const list = world.board.map((r) => ({ r, p: world!.byId(r.id) })).filter((x): x is { r: typeof x.r; p: PersonStats } => !!x.p);
+      root.innerHTML = list.length
+        ? podiumAndList(
+            list.map(({ r, p }) => ({ p, value: String(r.elo), sub: `${r.wins}W – ${r.losses}L` })),
+            'ELO',
+          )
+        : `<div class="empty"><b>No 1v1s played yet.</b><a class="btn btn-lime" href="${href('1v1/')}">Log a 1v1</a></div>`;
       return;
     }
+
+    const m = METRICS.find((x) => x.key === metric)!;
+    $('sub').innerHTML = `From games logged in profiles ${why('stats')}`;
     const list = statLeaders(world, metric);
     if (!list.length) {
-      root.innerHTML = `<div class="empty"><b>No games logged yet.</b><span>Tap your name at the top right and add a game in your profile.</span></div>`;
+      root.innerHTML = world.people.some((p) => p.box)
+        ? `<div class="empty"><b>No made shots logged yet.</b><span>Add threes, twos and free throws when you log a game.</span></div>`
+        : `<div class="empty"><b>No games logged yet.</b><span>Tap your name at the top right and add a game.</span></div>`;
       return;
     }
     root.innerHTML = podiumAndList(
-      list.map((p) => ({
-        p,
-        value: formatMetric(p.box!, metric),
-        sub: `${p.box!.games} game${p.box!.games > 1 ? 's' : ''} · ${p.box!.wins}–${p.box!.losses}`,
-      })),
-      m.short,
+      list.map((p) => ({ p, value: formatMetric(p.box!, metric), sub: plural(p.box!.games, 'game') })),
+      m.short === 'Total' ? 'PTS' : m.short,
     );
   }
 
-  function pick(e: Event) {
-    const b = (e.target as HTMLElement).closest('button');
-    if (!b) return;
-    const next = b.dataset.by as By;
-    if (next === 'ppg' && isPts(by) && b.closest('#mode')) return; // PTS tapped again: keep the chosen points type
-    by = next;
+  function saveUrl() {
     const u = new URL(location.href);
+    const by = mode === 'games' ? metric : mode;
     if (by === 'ovr') u.searchParams.delete('by');
     else u.searchParams.set('by', by);
     history.replaceState(null, '', u);
-    render();
   }
-  $('mode').addEventListener('click', pick);
-  $('sub-mode').addEventListener('click', pick);
+
+  $('mode').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    mode = b.dataset.mode as Mode;
+    saveUrl();
+    render();
+  });
+  $('pick').addEventListener('change', (e) => {
+    metric = (e.target as HTMLSelectElement).value as StatMetric;
+    saveUrl();
+    render();
+  });
 
   render();
   fetchAll()

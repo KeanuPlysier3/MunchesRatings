@@ -665,3 +665,14 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 .ex-odds { margin: 0; }
 .exp-src { margin: 8px 0 0; text-align: center; color: var(--muted); font-size: 12px; font-weight: 600; }
 .me-body > .btn.full + .btn.full { margin-top: 10px; }
+
+/* ---------- rankings: 3 big choices + one dropdown for game stats ---------- */
+.rank-by.three { grid-template-columns: repeat(3, 1fr); }
+.rank-by.three button { min-height: 46px; font-size: 16px; }
+.rank-pick { display: block; margin: -4px 0 14px; }
+.rank-pick select { min-height: 46px; font-weight: 800; background-color: var(--white); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- 1v1 page ---------- */
+.ladder-link { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; padding: 16px 18px; background: var(--ink); color: var(--lime); border-radius: 18px; text-decoration: none; font-weight: 800; }
+.ladder-link b { font-size: 20px; }
