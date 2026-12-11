@@ -676,3 +676,4 @@ h1, h2, h3, .logo, .pcard-name, .pcard-rating b, .bar b, .cat-score b, .score-pi
 /* ---------- 1v1 page ---------- */
 .ladder-link { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; padding: 16px 18px; background: var(--ink); color: var(--lime); border-radius: 18px; text-decoration: none; font-weight: 800; }
 .ladder-link b { font-size: 20px; }
+.empty-spot { visibility: hidden; }
