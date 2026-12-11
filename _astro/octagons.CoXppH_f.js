@@ -1,0 +1,7 @@
+import{C as i,e as v,r as d,v as h,m as k,o as w}from"./card.DUn7cFnI.js";import{r as g}from"./radar.CeyFM6Fk.js";let b="overview";const m=e=>Number.isInteger(e)?String(e):e.toFixed(1),$=e=>i.map(t=>Math.round(w(e,t.key)*10)/10);function u(e,t){const n=b==="overview",o=i.find(c=>c.key===b),a=n?i.map(c=>c.name):o.attributes,r=n?$(e):e[o.key],s=t?n?$(t):t[o.key]:null,p=a.map((c,l)=>`<li><span class="sl-name">${v(c)}</span>
+        <span class="sl-bars"><i style="width:${r[l]/d*100}%"></i>${s?`<i class="b" style="width:${s[l]/d*100}%"></i>`:""}</span>
+        <b>${m(r[l])}</b>${s?`<b class="b">${m(s[l])}</b>`:""}</li>`).join(""),y=n?h(e):k(e,o.key);return`<div class="chart-card">
+      <div class="chart-head"><h2>${n?"Overview":v(o.name)}</h2><span class="score-pill">${y}</span></div>
+      ${g({labels:a,a:r,b:s})}
+    </div>
+    <ul class="statlist${s?" cmp":""}">${p}</ul>`}function O(e,t,n){const o=[{key:"overview",name:"Overview",color:"ink"},...i].map(a=>`<button type="button" class="tab${b===a.key?" on":""}" data-tab="${a.key}" data-color="${a.color}">${v(a.name)}</button>`).join("");e.innerHTML=`<nav class="tabs">${o}</nav><section class="chart-area">${u(t,n)}</section>`,e.querySelector(".tabs").addEventListener("click",a=>{const r=a.target.closest("button.tab");r&&(b=r.dataset.tab,e.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s===r)),r.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"}),e.querySelector(".chart-area").innerHTML=u(t,n))})}export{O as r};
